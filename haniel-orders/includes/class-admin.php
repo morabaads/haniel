@@ -118,7 +118,7 @@ class Haniel_Orders_Admin {
 						<th><label for="hnl-font">آدرس فایل فونت (اختیاری)</label></th>
 						<td>
 							<input id="hnl-font" name="<?php echo esc_attr( $opt ); ?>[font_url]" value="<?php echo esc_attr( $s['font_url'] ); ?>" class="large-text" dir="ltr" placeholder="https://example.com/fonts/Vazirmatn.woff2">
-							<p class="description">لینک یک فایل woff2 فارسی (مثل وزیرمتن) از همین سایت. اگر خالی باشد از فونت سیستم استفاده می‌شود.</p>
+							<p class="description">فونت وزیرمتن همراه افزونه است. فقط اگر فونت دیگری می‌خواهید، لینک فایل woff2 آن را از همین سایت وارد کنید.</p>
 						</td>
 					</tr>
 				</table>

@@ -95,28 +95,28 @@
 		}).join('');
 	}
 
+	var ICON = {
+		img: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 8"/></svg>',
+		edit: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+		next: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+		prev: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+		box: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>'
+	};
+
 	function rowHtml(o) {
 		var sel = S.sel.has(o.id);
 		return '<div class="row' + (sel ? ' sel' : '') + '" data-id="' + o.id + '">' +
-			'<label class="chk"><input type="checkbox" class="pick"' + (sel ? ' checked' : '') + '><span></span></label>' +
-			'<div class="main">' +
-				'<div class="l1"><span class="num">#' + esc(fa(o.number)) + '</span>' +
-				'<span class="nm">' + esc(o.name || 'بدون نام') + '</span>' +
-				'<span class="badge s-' + esc(o.status) + '">' + esc(slabel(o.status)) + '</span></div>' +
-				'<div class="l2">' +
-					(o.phone ? '<a href="tel:' + esc(o.phone) + '">' + esc(fa(o.phone)) + '</a>' : '') +
-					(o.city ? '<span>' + esc(o.city) + '</span>' : '') +
-					'<span>' + esc(fdate(o.date)) + '</span>' +
-					'<span>' + fa(o.items) + ' کالا</span>' +
-					'<span class="tot">' + esc(fa(o.total)) + '</span>' +
-				'</div>' +
-			'</div>' +
-			'<div class="act">' +
-				'<select class="st" aria-label="تغییر وضعیت">' + statusOptions(o.status) + '</select>' +
-				'<button type="button" class="ic img" title="خروجی تصویر" aria-label="خروجی تصویر">' +
-					'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 8"/></svg></button>' +
-				'<a class="ic" href="' + esc(o.edit) + '" target="_blank" rel="noopener" title="ویرایش در پیشخوان" aria-label="ویرایش">' +
-					'<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>' +
+			'<label class="chk"><input type="checkbox" class="pick" aria-label="انتخاب"' + (sel ? ' checked' : '') + '><span></span></label>' +
+			'<div class="cell c-num"><b>#' + esc(fa(o.number)) + '</b><small>' + esc(fdate(o.date)) + '</small></div>' +
+			'<div class="cell c-cus"><b>' + esc(o.name || 'بدون نام') + '</b><small>' +
+				(o.phone ? '<a href="tel:' + esc(o.phone) + '" dir="ltr">' + esc(fa(o.phone)) + '</a>' : '—') +
+				(o.city ? '<span class="cty"> · ' + esc(o.city) + '</span>' : '') + '</small></div>' +
+			'<div class="cell c-city">' + esc(o.city || '—') + '</div>' +
+			'<div class="cell c-tot"><b>' + esc(fa(o.total)) + '</b><small>' + fa(o.items) + ' کالا</small></div>' +
+			'<div class="cell c-st"><div class="stw s-' + esc(o.status) + '"><select class="st" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div></div>' +
+			'<div class="cell c-act">' +
+				'<button type="button" class="ic img" title="خروجی تصویر" aria-label="خروجی تصویر">' + ICON.img + '</button>' +
+				'<a class="ic edit" href="' + esc(o.edit) + '" target="_blank" rel="noopener" title="مشاهده در پیشخوان" aria-label="مشاهده در پیشخوان">' + ICON.edit + '</a>' +
 			'</div>' +
 		'</div>';
 	}
@@ -124,16 +124,16 @@
 	function renderList() {
 		var list = $('list');
 		if (!S.orders.length) {
-			list.innerHTML = '<div class="empty">' + (S.search ? 'سفارشی با این مشخصات پیدا نشد.' : 'سفارشی وجود ندارد.') + '</div>';
+			list.innerHTML = '<div class="empty">' + ICON.box + '<div>' + (S.search ? 'سفارشی با این مشخصات پیدا نشد' : 'سفارشی در این بخش نیست') + '</div></div>';
 		} else {
 			list.innerHTML = S.orders.map(rowHtml).join('');
 		}
-		$('summary').textContent = fa(S.total) + ' سفارش' + (S.pages > 1 ? ' · صفحه ' + fa(S.page) + ' از ' + fa(S.pages) : '');
+		$('summary').textContent = S.total ? fa(S.total) + ' سفارش' : '';
 		var p = '';
 		if (S.pages > 1) {
-			p = '<button type="button" class="btn" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + '>قبلی</button>' +
-				'<span>' + fa(S.page) + ' / ' + fa(S.pages) + '</span>' +
-				'<button type="button" class="btn" data-p="' + (S.page + 1) + '"' + (S.page >= S.pages ? ' disabled' : '') + '>بعدی</button>';
+			p = '<button type="button" class="btn" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + ' aria-label="قبلی">' + ICON.prev + '</button>' +
+				'<span class="pg">صفحه ' + fa(S.page) + ' از ' + fa(S.pages) + '</span>' +
+				'<button type="button" class="btn" data-p="' + (S.page + 1) + '"' + (S.page >= S.pages ? ' disabled' : '') + ' aria-label="بعدی">' + ICON.next + '</button>';
 		}
 		$('pager').innerHTML = p;
 		syncSel();
@@ -143,7 +143,7 @@
 		if (listCtrl) listCtrl.abort();
 		listCtrl = new AbortController();
 		$('refresh').classList.add('spin');
-		if (!S.orders.length) $('list').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+		if (!S.orders.length) $('list').innerHTML = new Array(6).join('<div class="skel"></div>');
 		var params = { page: S.page };
 		if (S.status !== 'all') params.status = S.status;
 		if (S.search) params.search = S.search;
@@ -205,18 +205,13 @@
 
 	/* ================= ساخت تصویر (Canvas) ================= */
 
-	var W = 1080, P = 56;
-	var FAMILY = (C.font ? 'HanielFont,' : '') + 'Vazirmatn,Vazir,IRANSans,Tahoma,"Segoe UI",sans-serif';
-	var ACC = (C.store && C.store.accent) || '#4f46e5';
+	var W = 1080, P = 72;
+	var FAMILY = 'HanielFont,Vazirmatn,Vazir,Tahoma,sans-serif';
+	var ACC = (C.store && C.store.accent) || '#18181b';
+	var INK = '#18181b', TX2 = '#52525b', MU = '#a1a1aa', LN = '#e4e4e7', LN2 = '#f0f0f2';
+	var DOT = { pending: '#f59e0b', processing: '#3b82f6', 'on-hold': '#eab308', completed: '#10b981', cancelled: '#a1a1aa', refunded: '#8b5cf6', failed: '#ef4444' };
 
 	function font(size, weight) { return (weight || 400) + ' ' + size + 'px ' + FAMILY; }
-
-	function hexA(hex, a) {
-		var h = hex.replace('#', '');
-		if (h.length === 3) h = h.replace(/./g, '$&$&');
-		var n = parseInt(h, 16);
-		return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
-	}
 
 	function rrect(ctx, x, y, w, h, r) {
 		ctx.beginPath();
@@ -255,7 +250,7 @@
 	}
 
 	/**
-	 * کل چیدمان یک سفارش. با draw=false فقط ارتفاع محاسبه می‌شود.
+	 * چیدمان فاکتورگونهٔ یک سفارش. با draw=false فقط ارتفاع محاسبه می‌شود.
 	 */
 	function layout(ctx, o, draw) {
 		var R = W - P, IW = W - 2 * P;
@@ -264,9 +259,9 @@
 		ctx.textBaseline = 'middle';
 
 		function txt(s, x, yy, size, weight, color, align) {
-			if (!draw) return;
+			if (!draw || !s) return;
 			ctx.font = font(size, weight);
-			ctx.fillStyle = color || '#1f2330';
+			ctx.fillStyle = color || INK;
 			ctx.textAlign = align || 'right';
 			ctx.fillText(s, x, yy);
 		}
@@ -275,164 +270,145 @@
 			while (size > 14 && ctx.measureText(s).width > maxW) { size--; ctx.font = font(size, weight); }
 			txt(s, x, yy, size, weight, color, align);
 		}
-		function box(h, fill, x, w, r) {
+		function hline(yy, color, x, w) {
 			if (!draw) return;
-			ctx.fillStyle = fill;
-			rrect(ctx, x == null ? P : x, y, w == null ? IW : w, h, r == null ? 18 : r);
-			ctx.fill();
+			ctx.fillStyle = color || LN;
+			ctx.fillRect(x == null ? P : x, yy, w == null ? IW : w, 1.5);
 		}
-		// بلوکی با پس‌زمینه: یک بار اندازه‌گیری، سپس رسم
-		function block(fill, fn) {
-			var y0 = y, d = draw;
-			draw = false; fn(); var h = y - y0;
-			y = y0; draw = d;
-			box(h, fill);
-			fn();
-		}
-		function title(t) {
-			if (draw) { ctx.fillStyle = ACC; rrect(ctx, R - 24 - 6, y + 22, 6, 30, 3); ctx.fill(); }
-			txt(t, R - 42, y + 37, 30, 700, '#1f2330');
-			y += 70;
-		}
-		function kv(label, value, opts) {
-			if (!value) return;
-			opts = opts || {};
-			var LW = 200, x = R - 24, vx = x - LW, vw = IW - 48 - LW;
-			ctx.font = font(30, 600);
-			var lines = wrap(ctx, value, vw);
-			txt(label, x, y + 24, 26, 400, '#6b7280');
-			lines.forEach(function (l, i) {
-				txt(l, vx, y + 24 + i * 46, 30, opts.weight || 600, '#1f2330');
+		// پاراگراف چندخطی؛ y پایان را برمی‌گرداند
+		function para(s, x, yy, maxW, size, weight, color, lh, align) {
+			if (!s) return yy;
+			ctx.font = font(size, weight);
+			wrap(ctx, s, maxW).forEach(function (l) {
+				txt(l, x, yy + lh / 2, size, weight, color, align);
+				yy += lh;
 			});
-			y += Math.max(1, lines.length) * 46 + 10;
+			return yy;
 		}
+		function label(s, x, yy) { txt(s, x, yy + 14, 21, 500, MU); return yy + 44; }
 
 		/* --- سربرگ --- */
-		var HH = 190;
-		if (draw) {
-			ctx.fillStyle = ACC;
-			ctx.fillRect(0, 0, W, HH);
-			ctx.fillStyle = 'rgba(255,255,255,.08)';
-			ctx.beginPath(); ctx.arc(120, -40, 220, 0, Math.PI * 2); ctx.fill();
-		}
+		if (draw) { ctx.fillStyle = ACC; ctx.fillRect(0, 0, W, 8); }
+		y = 76;
 		var store = (C.store && C.store.name) || '';
-		fit(store, R, 68, 44, 800, '#fff', 'right', IW - 360);
-		txt('سفارش #' + fa(o.number), P, 68, 36, 800, '#fff', 'left');
-		txt(fdate(o.date), R, 134, 26, 400, 'rgba(255,255,255,.88)', 'right');
+		ctx.font = font(40, 800);
+		var numStr = '#' + fa(o.number);
+		var numW = ctx.measureText(numStr).width;
+		fit(store, R, y + 22, 40, 800, INK, 'right', IW - numW - 80);
+		txt(numStr, P, y + 22, 40, 800, INK, 'left');
+		txt(fdate(o.date), R, y + 82, 24, 400, TX2, 'right');
+		// وضعیت: نقطهٔ رنگی + عنوان
+		var sl = slabel(o.status);
+		ctx.font = font(24, 500);
+		var sw = ctx.measureText(sl).width;
+		txt(sl, P, y + 82, 24, 500, TX2, 'left');
 		if (draw) {
-			var sl = slabel(o.status);
-			ctx.font = font(24, 700);
-			var sw = ctx.measureText(sl).width + 40;
-			ctx.fillStyle = 'rgba(255,255,255,.2)';
-			rrect(ctx, P, 112, sw, 44, 22); ctx.fill();
-			txt(sl, P + sw / 2, 134, 24, 700, '#fff', 'center');
+			ctx.fillStyle = DOT[o.status] || MU;
+			ctx.beginPath(); ctx.arc(P + sw + 18, y + 82, 7, 0, Math.PI * 2); ctx.fill();
 		}
-		y = HH + 36;
+		y += 136;
+		hline(y);
+		y += 44;
 
-		/* --- مشخصات و آدرس --- */
-		block('#f5f6fa', function () {
-			y += 14;
-			title('مشخصات مشتری');
-			kv('نام', o.name || '—', { weight: 700 });
-			kv('موبایل', ltr(o.phone));
-			kv('گیرنده', o.receiver, { weight: 700 });
-			kv('تلفن گیرنده', ltr(o.rphone));
-			y += 8;
-			title('آدرس');
-			var a = o.address || {};
-			kv('استان / شهر', [a.state, a.city].filter(Boolean).join('، '));
-			kv('نشانی', a.line);
-			kv('کد پستی', ltr(a.postcode));
-			kv('روش ارسال', o.shipping);
-			y += 14;
-		});
-		y += 30;
+		/* --- مشتری | ارسال به (دو ستون) --- */
+		var CW = (IW - 72) / 2, xr = R, xl = P + CW;
+		var yr = label('مشتری', xr, y);
+		yr = para(o.name || '—', xr, yr, CW, 30, 700, INK, 46);
+		yr = para(ltr(o.phone), xr, yr, CW, 26, 400, TX2, 42);
+		if (o.receiver || o.rphone) {
+			yr += 18;
+			yr = label('گیرنده', xr, yr);
+			yr = para(o.receiver, xr, yr, CW, 28, 600, INK, 44);
+			yr = para(ltr(o.rphone), xr, yr, CW, 26, 400, TX2, 42);
+		}
+		var a = o.address || {};
+		var yl = label('ارسال به', xl, y);
+		yl = para([a.state, a.city].filter(Boolean).join('، ') || '—', xl, yl, CW, 28, 700, INK, 46);
+		yl = para(a.line, xl, yl, CW, 25, 400, TX2, 40);
+		if (a.postcode) yl = para('کد پستی  ' + ltr(a.postcode), xl, yl + 4, CW, 24, 400, TX2, 40);
+		if (o.shipping) yl = para('روش ارسال  ' + o.shipping, xl, yl, CW, 24, 400, TX2, 40);
+		if (draw) { ctx.fillStyle = LN2; ctx.fillRect(P + CW + 35, y + 4, 1.5, Math.max(yr, yl) - y - 8); }
+		y = Math.max(yr, yl) + 44;
 
 		/* --- اقلام --- */
-		title('اقلام سفارش (' + fa((o.items || []).length) + ')');
-		var cTot = [P, 210], cPrice = [P + 210, 200], cQty = [P + 410, 100];
-		var nameR = R - 72, nameW = nameR - (P + 510) - 12;
-		var hh = 58;
-		box(hh, hexA(ACC, 0.1), null, null, 14);
-		txt('#', R - 36, y + hh / 2, 24, 700, ACC, 'center');
-		txt('محصول', nameR, y + hh / 2, 24, 700, ACC, 'right');
-		txt('تعداد', cQty[0] + cQty[1] / 2, y + hh / 2, 24, 700, ACC, 'center');
-		txt('قیمت واحد', cPrice[0] + cPrice[1] / 2, y + hh / 2, 24, 700, ACC, 'center');
-		txt('جمع', cTot[0] + cTot[1] / 2, y + hh / 2, 24, 700, ACC, 'center');
-		y += hh + 4;
+		var cTot = [P, 190], cPrice = [P + 190, 190], cQty = [P + 380, 100];
+		var nameR = R - 56, nameW = nameR - (P + 480) - 20;
+		hline(y);
+		y += 6;
+		var hy = y + 30;
+		txt('#', R - 14, hy, 21, 500, MU, 'center');
+		txt('شرح کالا', nameR, hy, 21, 500, MU, 'right');
+		txt('تعداد', cQty[0] + cQty[1] / 2, hy, 21, 500, MU, 'center');
+		txt('قیمت واحد', cPrice[0] + cPrice[1] / 2, hy, 21, 500, MU, 'center');
+		txt('مبلغ', cTot[0] + cTot[1] / 2, hy, 21, 500, MU, 'center');
+		y += 60;
+		hline(y);
 
-		(o.items || []).forEach(function (it, i) {
-			ctx.font = font(28, 700);
+		var items = o.items || [];
+		items.forEach(function (it, i) {
+			ctx.font = font(27, 600);
 			var nl = wrap(ctx, it.name, nameW);
-			ctx.font = font(23, 400);
+			ctx.font = font(22, 400);
 			var ml = [];
 			(it.meta || []).forEach(function (m) { ml = ml.concat(wrap(ctx, m, nameW)); });
-			if (it.sku) ml.push('کد: ' + it.sku);
-			var rh = Math.max(76, 22 + nl.length * 42 + ml.length * 34 + 10);
-			if (i % 2) box(rh, '#f7f8fb', null, null, 12);
-			var ty = y + 22 + 20;
-			nl.forEach(function (l) { txt(l, nameR, ty, 28, 700, '#1f2330'); ty += 42; });
-			ty -= 4;
-			ml.forEach(function (l) { txt(l, nameR, ty, 23, 400, '#6b7280'); ty += 34; });
-			var cy = y + rh / 2;
-			txt(fa(i + 1), R - 36, cy, 26, 600, '#9ca3af', 'center');
-			fit(fa(it.qty), cQty[0] + cQty[1] / 2, cy, 34, 800, '#1f2330', 'center', cQty[1] - 10);
-			fit(fa(it.price), cPrice[0] + cPrice[1] / 2, cy, 24, 400, '#374151', 'center', cPrice[1] - 14);
-			fit(fa(it.total), cTot[0] + cTot[1] / 2, cy, 25, 700, '#1f2330', 'center', cTot[1] - 14);
-			if (draw) { ctx.fillStyle = '#eceef3'; ctx.fillRect(P, y + rh, IW, 1); }
-			y += rh + 1;
+			if (it.sku) ml.push('کد کالا: ' + it.sku);
+			var rh = Math.max(92, 52 + nl.length * 40 + ml.length * 33);
+			var ty = y + 26 + 20;
+			nl.forEach(function (l) { txt(l, nameR, ty, 27, 600, INK); ty += 40; });
+			ml.forEach(function (l) { txt(l, nameR, ty - 2, 22, 400, MU); ty += 33; });
+			var cy = y + 26 + 20;
+			txt(fa(i + 1), R - 14, cy, 22, 500, MU, 'center');
+			fit(fa(it.qty), cQty[0] + cQty[1] / 2, cy, 28, 700, INK, 'center', cQty[1] - 10);
+			fit(fa(it.price), cPrice[0] + cPrice[1] / 2, cy, 23, 400, TX2, 'center', cPrice[1] - 16);
+			fit(fa(it.total), cTot[0] + cTot[1] / 2, cy, 24, 700, INK, 'center', cTot[1] - 16);
+			y += rh;
+			hline(y, i === items.length - 1 ? LN : LN2);
 		});
-		y += 26;
 
 		/* --- جمع‌ها --- */
-		block('#f5f6fa', function () {
-			y += 16;
-			(o.totals || []).forEach(function (t) {
-				var big = t.key === 'order_total';
-				if (big && draw) { ctx.fillStyle = '#e3e6ee'; ctx.fillRect(P + 24, y, IW - 48, 2); }
-				if (big) y += 10;
-				var size = big ? 34 : 27;
-				ctx.font = font(size, big ? 800 : 600);
-				var vl = wrap(ctx, fa(t.value), IW - 48 - 300);
-				txt(t.label, R - 24, y + 26, big ? 30 : 26, big ? 800 : 400, big ? '#1f2330' : '#6b7280', 'right');
-				vl.forEach(function (l, k) {
-					txt(l, P + 24, y + 26 + k * 44, size, big ? 800 : 600, big ? ACC : '#1f2330', 'left');
-				});
-				y += Math.max(1, vl.length) * 44 + 12;
-			});
-			y += 10;
+		y += 22;
+		var grand = null;
+		(o.totals || []).forEach(function (t) {
+			if (t.key === 'order_total') { grand = t; return; }
+			ctx.font = font(25, 600);
+			var vl = wrap(ctx, fa(t.value), IW - 300);
+			txt(t.label, R, y + 22, 24, 400, TX2, 'right');
+			vl.forEach(function (l, k) { txt(l, P, y + 22 + k * 40, 25, 600, INK, 'left'); });
+			y += Math.max(1, vl.length) * 40 + 8;
 		});
+		if (grand) {
+			y += 14;
+			var gh = 104;
+			if (draw) { ctx.fillStyle = '#f4f4f5'; rrect(ctx, P, y, IW, gh, 18); ctx.fill(); }
+			txt(grand.label || 'مبلغ کل', R - 32, y + gh / 2, 28, 700, INK, 'right');
+			fit(fa(grand.value), P + 32, y + gh / 2, 38, 800, INK, 'left', IW - 320);
+			y += gh;
+		}
 
 		/* --- یادداشت مشتری --- */
 		if (o.note) {
-			y += 26;
-			block('#fff7e6', function () {
-				y += 16;
-				txt('یادداشت مشتری', R - 24, y + 22, 26, 700, '#b45309');
-				y += 50;
-				ctx.font = font(28, 400);
-				wrap(ctx, o.note, IW - 48).forEach(function (l) {
-					txt(l, R - 24, y + 20, 28, 400, '#4b3410');
-					y += 44;
-				});
-				y += 14;
-			});
+			y += 28;
+			ctx.font = font(26, 400);
+			var nl2 = wrap(ctx, o.note, IW - 64);
+			var nh = 32 + 44 + nl2.length * 42 + 22;
+			if (draw) {
+				ctx.strokeStyle = LN; ctx.lineWidth = 1.5;
+				rrect(ctx, P + 0.75, y + 0.75, IW - 1.5, nh - 1.5, 18); ctx.stroke();
+			}
+			label('یادداشت مشتری', R - 32, y + 26);
+			var ny = y + 32 + 44;
+			nl2.forEach(function (l) { txt(l, R - 32, ny + 21, 26, 400, INK); ny += 42; });
+			y += nh;
 		}
 
 		/* --- پاورقی --- */
 		var st = C.store || {};
-		var foot = [st.footer, st.phone ? 'تلفن: ' + ltr(st.phone) : ''].filter(Boolean).join('  •  ');
-		y += 30;
-		if (foot) {
-			if (draw) { ctx.fillStyle = '#e6e8ee'; ctx.fillRect(P, y, IW, 1); }
-			y += 20;
-			ctx.font = font(24, 400);
-			wrap(ctx, foot, IW).forEach(function (l) {
-				txt(l, W / 2, y + 18, 24, 400, '#6b7280', 'center');
-				y += 38;
-			});
-		}
-		y += 30;
+		y += 52;
+		hline(y, LN2);
+		y += 34;
+		if (st.footer) { y = para(st.footer, W / 2, y, IW, 23, 500, TX2, 38, 'center'); }
+		if (st.phone) { y = para('تلفن پشتیبانی  ' + ltr(st.phone), W / 2, y, IW, 22, 400, MU, 36, 'center'); }
+		y += 48;
 		return Math.ceil(y);
 	}
 
@@ -465,7 +441,7 @@
 			var m = document.createElement('canvas');
 			m.width = W; m.height = total;
 			var ctx = m.getContext('2d');
-			ctx.fillStyle = '#d9dce4';
+			ctx.fillStyle = '#e4e4e7';
 			ctx.fillRect(0, 0, W, total);
 			var yy = 0;
 			g.forEach(function (c) { ctx.drawImage(c, 0, yy); yy += c.height + GAP; });
@@ -505,7 +481,7 @@
 		var merge = $('merge').checked && M.canvases.length > 1;
 		var canv = merge ? mergeCanvases(M.canvases) : M.canvases;
 		var body = $('mBody');
-		body.innerHTML = '<div class="load">در حال آماده‌سازی…</div>';
+		body.innerHTML = '<div class="empty"><div class="spinner"></div>در حال آماده‌سازی…</div>';
 		return Promise.all(canv.map(toBlob)).then(function (blobs) {
 			body.innerHTML = '';
 			blobs.forEach(function (b, i) {
@@ -523,7 +499,7 @@
 			var canShare = !!(navigator.canShare && navigator.canShare({ files: M.files }));
 			$('mShare').hidden = !canShare;
 			$('mCopy').hidden = !(M.files.length === 1 && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
-			$('mSave').textContent = M.files.length > 1 ? 'دانلود ' + fa(M.files.length) + ' تصویر' : 'دانلود';
+			$('mSave').querySelector('span').textContent = M.files.length > 1 ? 'دانلود ' + fa(M.files.length) + ' تصویر' : 'دانلود';
 		});
 	}
 
@@ -535,7 +511,7 @@
 		$('mTitle').textContent = ids.length > 1 ? 'خروجی ' + fa(ids.length) + ' سفارش' : 'خروجی تصویر';
 		$('mergeWrap').hidden = ids.length < 2;
 		$('mShare').hidden = true; $('mCopy').hidden = true;
-		$('mBody').innerHTML = '<div class="load">در حال ساخت تصویر…</div>';
+		$('mBody').innerHTML = '<div class="empty"><div class="spinner"></div>در حال ساخت تصویر…</div>';
 
 		var chunks = [];
 		for (var i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));

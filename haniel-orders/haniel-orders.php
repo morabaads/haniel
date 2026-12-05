@@ -56,7 +56,7 @@ final class Haniel_Orders {
 			'footer_text' => 'با تشکر از خرید شما',
 			'font_url'    => '',
 			'per_page'    => 20,
-			'accent'      => '#4f46e5',
+			'accent'      => '#18181b',
 		);
 	}
 
