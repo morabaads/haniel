@@ -74,8 +74,8 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 			<label class="chk"><input type="checkbox" id="all" aria-label="انتخاب همه"><span></span></label>
 			<span class="c-num">سفارش</span>
 			<span class="c-cus">مشتری</span>
-			<span class="c-city">شهر</span>
 			<span class="c-tot">مبلغ</span>
+			<span class="c-rc">فیش واریزی</span>
 			<span class="c-st">وضعیت</span>
 			<span class="c-act"></span>
 		</div>
@@ -126,7 +126,18 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 	</div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="rModal" hidden>
+	<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+		<div class="sheet-head">
+			<div class="rh"><b id="rTitle">فیش واریزی</b><small id="rSub"></small></div>
+			<button type="button" class="ic" id="rClose" aria-label="بستن"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+		</div>
+		<div class="sheet-body" id="rBody"></div>
+		<div class="sheet-foot" id="rFoot"></div>
+	</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo" hidden>بازگردانی</button></div>
 
 <script>window.HNL=<?php echo wp_json_encode( $hnl_config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); ?>;</script>
 <script src="<?php echo esc_url( HNL_ORDERS_URL . 'assets/panel.js?v=' . $hnl_ver ); ?>" defer></script>

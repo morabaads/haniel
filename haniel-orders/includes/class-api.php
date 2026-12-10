@@ -45,6 +45,16 @@ class Haniel_Orders_API {
 
 		register_rest_route(
 			self::NS,
+			'/thumb/(?P<id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'thumb' ),
+				'permission_callback' => $perm,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/status',
 			array(
 				'methods'             => 'POST',
@@ -105,6 +115,116 @@ class Haniel_Orders_API {
 		return $res;
 	}
 
+	/* ---------------- تشخیص فیش واریزی ---------------- */
+
+	const IMG_RE    = '~^https?://[^\s"\'<>]+\.(?:jpe?g|png|webp|gif|bmp|heic|heif)(?:\?[^\s"\'<>]*)?$~i';
+	const IMG_ANY   = '~https?://[^\s"\'<>,]+\.(?:jpe?g|png|webp|gif|bmp|heic|heif)~i';
+	const ID_KEY_RE = '~receipt|reciept|fish|fiche|resid|rasid|upload|attach|file|image|photo|pic|فیش|رسید~iu';
+
+	private static function receipt_keys() {
+		$raw = (string) Haniel_Orders::settings()['receipt_key'];
+		return array_values( array_filter( array_map( 'trim', explode( ',', $raw ) ) ) );
+	}
+
+	/**
+	 * جمع‌آوری تصویرهای موجود در مقدار یک متا (رشته، آرایه، JSON یا شناسهٔ پیوست).
+	 */
+	private static function collect( $v, $id_ok, &$found, $depth = 0 ) {
+		if ( $depth > 4 || count( $found ) >= 3 ) {
+			return;
+		}
+		if ( is_object( $v ) ) {
+			$v = get_object_vars( $v );
+		}
+		if ( is_array( $v ) ) {
+			foreach ( $v as $x ) {
+				self::collect( $x, $id_ok, $found, $depth + 1 );
+			}
+			return;
+		}
+		if ( is_int( $v ) || ( is_string( $v ) && ctype_digit( $v ) && strlen( $v ) < 10 ) ) {
+			if ( $id_ok && (int) $v > 0 && wp_attachment_is_image( (int) $v ) ) {
+				$found[] = (int) $v;
+			}
+			return;
+		}
+		if ( ! is_string( $v ) ) {
+			return;
+		}
+		$v = trim( $v );
+		if ( '' === $v || false === strpos( $v, 'http' ) && '{' !== $v[0] && '[' !== $v[0] ) {
+			return;
+		}
+		if ( '{' === $v[0] || '[' === $v[0] ) {
+			$j = json_decode( $v, true );
+			if ( null !== $j ) {
+				self::collect( $j, $id_ok, $found, $depth + 1 );
+				return;
+			}
+		}
+		if ( preg_match( self::IMG_RE, $v ) ) {
+			$found[] = $v;
+		} elseif ( $id_ok && preg_match_all( self::IMG_ANY, $v, $mm ) ) {
+			foreach ( $mm[0] as $u ) {
+				$found[] = $u;
+			}
+		}
+	}
+
+	/** فیش‌های یک سفارش از روی متاها (بدون کوئری اضافه؛ متاها همراه سفارش بارگذاری شده‌اند). */
+	private static function receipts( WC_Order $o ) {
+		$keys  = self::receipt_keys();
+		$found = array();
+		foreach ( $o->get_meta_data() as $m ) {
+			$d   = $m->get_data();
+			$key = (string) $d['key'];
+			if ( $keys && ! in_array( $key, $keys, true ) ) {
+				continue;
+			}
+			$id_ok = $keys || preg_match( self::ID_KEY_RE, $key );
+			self::collect( $d['value'], $id_ok, $found );
+			if ( count( $found ) >= 3 ) {
+				break;
+			}
+		}
+		return self::receipt_urls( $found );
+	}
+
+	private static function receipt_urls( array $found ) {
+		$urls = array();
+		foreach ( array_slice( $found, 0, 3 ) as $f ) {
+			$u = is_int( $f ) ? wp_get_attachment_url( $f ) : $f;
+			if ( $u ) {
+				$urls[] = esc_url_raw( $u );
+			}
+		}
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * تصویرهایی که مستقیماً به سفارش پیوست شده‌اند؛ برای کل صفحه فقط یک کوئری.
+	 */
+	private static function attached_receipts( array $order_ids ) {
+		global $wpdb;
+		$order_ids = array_filter( array_map( 'absint', $order_ids ) );
+		if ( ! $order_ids ) {
+			return array();
+		}
+		$in   = implode( ',', $order_ids );
+		$rows = $wpdb->get_results( "SELECT ID, post_parent FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type LIKE 'image/%' AND post_parent IN ($in) ORDER BY ID DESC LIMIT 200" ); // phpcs:ignore WordPress.DB.PreparedSQL
+		$map  = array();
+		foreach ( (array) $rows as $r ) {
+			$map[ (int) $r->post_parent ][] = (int) $r->ID;
+		}
+		if ( $map ) {
+			update_meta_cache( 'post', wp_list_pluck( $rows, 'ID' ) );
+		}
+		foreach ( $map as $oid => $ids ) {
+			$map[ $oid ] = self::receipt_urls( $ids );
+		}
+		return $map;
+	}
+
 	private static function brief( WC_Order $o ) {
 		$name = trim( $o->get_formatted_billing_full_name() );
 		if ( '' === $name ) {
@@ -126,8 +246,10 @@ class Haniel_Orders_API {
 			'phone'  => $phone,
 			'city'   => $city,
 			'total'  => self::money( $o->get_total(), $o ),
-			'items'  => $o->get_item_count(),
-			'edit'   => $o->get_edit_order_url(),
+			'items'    => $o->get_item_count(),
+			'edit'     => $o->get_edit_order_url(),
+			'payment'  => $o->get_payment_method_title(),
+			'receipts' => self::receipts( $o ),
 		);
 	}
 
@@ -166,6 +288,22 @@ class Haniel_Orders_API {
 		foreach ( $result->orders as $order ) {
 			if ( $order instanceof WC_Order ) {
 				$orders[] = self::brief( $order );
+			}
+		}
+
+		// حالت خودکار: اگر فیشی در متاها نبود، تصویرهای پیوست‌شده به سفارش (یک کوئری برای کل صفحه).
+		if ( ! self::receipt_keys() ) {
+			$missing = array();
+			foreach ( $orders as $o ) {
+				if ( ! $o['receipts'] ) {
+					$missing[] = $o['id'];
+				}
+			}
+			$att = self::attached_receipts( $missing );
+			foreach ( $orders as $i => $o ) {
+				if ( ! empty( $att[ $o['id'] ] ) ) {
+					$orders[ $i ]['receipts'] = $att[ $o['id'] ];
+				}
 			}
 		}
 
@@ -224,14 +362,19 @@ class Haniel_Orders_API {
 					$meta[] = self::text( $m->display_key ) . ': ' . self::text( $m->display_value );
 				}
 				$sku     = '';
+				$img_id  = 0;
 				$product = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : null;
 				if ( $product ) {
-					$sku = (string) $product->get_sku();
+					$sku    = (string) $product->get_sku();
+					$img_id = (int) $product->get_image_id(); // متغیرها در صورت نبود تصویر، تصویر والد را برمی‌گردانند.
 				}
+				$img = $img_id ? wp_get_attachment_image_url( $img_id, 'thumbnail' ) : '';
 				$items[] = array(
 					'name'  => self::text( $item->get_name() ),
 					'meta'  => $meta,
 					'sku'   => $sku,
+					'img'   => $img ? $img : '',
+					'imgid' => $img ? $img_id : 0,
 					'qty'   => (float) $item->get_quantity(),
 					'price' => self::money( $o->get_item_subtotal( $item, $inc_tax ), $o ),
 					'total' => self::money( $o->get_line_subtotal( $item, $inc_tax ), $o ),
@@ -275,6 +418,37 @@ class Haniel_Orders_API {
 		}
 
 		return self::no_cache( array( 'orders' => $out ) );
+	}
+
+	/**
+	 * پشتیبان برای تصویر محصول وقتی آدرس اصلی (مثلاً CDN) اجازهٔ استفاده در بوم را نمی‌دهد.
+	 * فایل کوچک بندانگشتی مستقیم از دیسک خوانده می‌شود؛ بدون پردازش تصویر.
+	 */
+	public static function thumb( WP_REST_Request $req ) {
+		$id = absint( $req['id'] );
+		if ( ! $id || 'attachment' !== get_post_type( $id ) || ! wp_attachment_is_image( $id ) ) {
+			return new WP_Error( 'haniel_no_image', 'تصویر یافت نشد.', array( 'status' => 404 ) );
+		}
+		$file = get_attached_file( $id );
+		$meta = wp_get_attachment_metadata( $id );
+		if ( $file && ! empty( $meta['sizes']['thumbnail']['file'] ) ) {
+			$small = path_join( dirname( $file ), $meta['sizes']['thumbnail']['file'] );
+			if ( is_readable( $small ) ) {
+				$file = $small;
+			}
+		}
+		if ( ! $file || ! is_readable( $file ) ) {
+			return new WP_Error( 'haniel_no_image', 'تصویر یافت نشد.', array( 'status' => 404 ) );
+		}
+		$type = wp_check_filetype( $file );
+		if ( empty( $type['type'] ) || 0 !== strpos( $type['type'], 'image/' ) ) {
+			return new WP_Error( 'haniel_no_image', 'تصویر یافت نشد.', array( 'status' => 404 ) );
+		}
+		header( 'Content-Type: ' . $type['type'] );
+		header( 'Content-Length: ' . filesize( $file ) );
+		header( 'Cache-Control: private, max-age=86400' );
+		readfile( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
 	}
 
 	public static function set_status( WP_REST_Request $req ) {

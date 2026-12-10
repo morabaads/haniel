@@ -64,6 +64,7 @@ class Haniel_Orders_Admin {
 			'font_url'    => esc_url_raw( isset( $in['font_url'] ) ? $in['font_url'] : '' ),
 			'per_page'    => max( 5, min( 100, absint( isset( $in['per_page'] ) ? $in['per_page'] : 20 ) ) ),
 			'accent'      => $accent ? $accent : $d['accent'],
+			'receipt_key' => sanitize_text_field( isset( $in['receipt_key'] ) ? $in['receipt_key'] : '' ),
 		);
 
 		if ( $slug !== $old['slug'] ) {
@@ -113,6 +114,13 @@ class Haniel_Orders_Admin {
 					<tr>
 						<th><label for="hnl-per">تعداد سفارش در هر صفحه</label></th>
 						<td><input id="hnl-per" type="number" min="5" max="100" name="<?php echo esc_attr( $opt ); ?>[per_page]" value="<?php echo esc_attr( $s['per_page'] ); ?>" class="small-text"></td>
+					</tr>
+					<tr>
+						<th><label for="hnl-receipt">کلید متای فیش واریزی (اختیاری)</label></th>
+						<td>
+							<input id="hnl-receipt" name="<?php echo esc_attr( $opt ); ?>[receipt_key]" value="<?php echo esc_attr( $s['receipt_key'] ); ?>" class="regular-text" dir="ltr" placeholder="_payment_receipt">
+							<p class="description">اگر خالی باشد، فیش به‌طور خودکار پیدا می‌شود (هر تصویری که در اطلاعات سفارش ذخیره یا به سفارش پیوست شده باشد). اگر افزونهٔ کارت‌به‌کارت شما فیش را با کلید مشخصی ذخیره می‌کند، آن را اینجا بنویسید (چند کلید را با کاما جدا کنید).</p>
+						</td>
 					</tr>
 					<tr>
 						<th><label for="hnl-font">آدرس فایل فونت (اختیاری)</label></th>

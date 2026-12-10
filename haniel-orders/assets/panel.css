@@ -13,7 +13,7 @@ body{font:14px/1.65 HanielFont,Vazirmatn,Tahoma,system-ui,sans-serif;background:
 button,input,select{font:inherit;color:inherit;background:none;border:0;outline:0}
 a{color:inherit;text-decoration:none}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:8px}
 
 /* ---------- header ---------- */
@@ -46,7 +46,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 /* ---------- table ---------- */
 main{padding-top:24px}
 .table{background:var(--card);border:1px solid var(--ln);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
-.thead,.row{display:grid;grid-template-columns:22px 150px minmax(0,1fr) 120px 150px 172px 76px;align-items:center;gap:16px;padding:0 20px}
+.thead,.row{display:grid;grid-template-columns:22px 136px minmax(0,1fr) 150px 112px 252px 76px;align-items:center;gap:16px;padding:0 20px}
 .thead{height:44px;font-size:12px;color:var(--mu);border-bottom:1px solid var(--ln);background:#fcfcfc}
 .row{min-height:68px;border-bottom:1px solid var(--ln);transition:background .12s}
 .row:last-child{border-bottom:0}
@@ -57,8 +57,20 @@ main{padding-top:24px}
 .c-num small,.c-cus small{display:block;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
 .c-cus b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-cus small a:hover{color:var(--tx)}
-.cty{display:none}
-.c-city{color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* receipt chip */
+.rc{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.rc svg{width:14px;height:14px;stroke-width:2}
+.rc.yes{background:#ecfdf5;color:#047857;cursor:pointer;transition:background .15s}
+.rc.yes:hover{background:#d1fae5}
+.rc.no{background:#f4f4f5;color:var(--mu)}
+
+/* status + quick action */
+.stc{display:flex;align-items:center;gap:6px;min-width:0}
+.qa{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--ln2);background:var(--card);font-size:12.5px;font-weight:500;color:var(--tx);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.qa svg{width:14px;height:14px;stroke-width:2.2}
+.qa:hover{background:var(--ac);border-color:var(--ac);color:#fff}
+.qa:disabled{opacity:.4;pointer-events:none}
 .c-tot b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .c-tot small{display:block;font-size:12px;color:var(--mu)}
 .c-act{display:flex;justify-content:flex-end;gap:2px}
@@ -121,6 +133,14 @@ main{padding-top:24px}
 .sheet{background:var(--card);border-radius:18px;width:100%;max-width:600px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px -12px rgba(0,0,0,.3)}
 .sheet-head{display:flex;align-items:center;gap:14px;height:58px;padding:0 20px;padding-inline-end:12px;border-bottom:1px solid var(--ln)}
 .sheet-head b{margin-inline-end:auto;font-weight:600;font-size:15px}
+.rh{margin-inline-end:auto;min-width:0}
+.rh b{display:block;line-height:1.4}
+.rh small{display:block;font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rimg{display:block;position:relative}
+.rimg img{max-height:70vh;object-fit:contain;background:#fff}
+.rimg span{position:absolute;top:10px;left:10px;font-size:11.5px;background:rgba(24,24,27,.72);color:#fff;padding:3px 9px;border-radius:99px}
+.rfoot{display:flex;gap:8px;width:100%;align-items:center}
+.rfoot .stw select{height:38px}
 .sw{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--tx2);cursor:pointer;user-select:none}
 .sw input{position:absolute;opacity:0;width:0;height:0}
 .sw span{position:relative;width:30px;height:18px;border-radius:99px;background:#e4e4e7;transition:background .15s}
@@ -135,14 +155,14 @@ main{padding-top:24px}
 .sheet-foot .btn.pri{flex:1}
 
 /* ---------- toast ---------- */
-.toast{position:fixed;top:20px;left:50%;transform:translate(-50%,-8px);background:#18181b;color:#fafafa;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px);box-shadow:0 8px 24px -6px rgba(0,0,0,.3)}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast{display:flex;align-items:center;gap:14px;position:fixed;top:20px;left:50%;transform:translate(-50%,-8px);background:#18181b;color:#fafafa;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100vw - 32px);box-shadow:0 8px 24px -6px rgba(0,0,0,.3)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:#93c5fd;font-weight:600;cursor:pointer;font-size:13px;white-space:nowrap}
+.toast button:hover{color:#bfdbfe}
 
 /* ---------- responsive ---------- */
 @media (max-width:900px){
-	.thead,.row{grid-template-columns:22px 130px minmax(0,1fr) 140px 160px 40px}
-	.c-city{display:none}
-	.cty{display:inline}
+	.thead,.row{grid-template-columns:22px 118px minmax(0,1fr) 128px 100px 222px 40px;gap:12px}
 	.c-act .edit{display:none}
 }
 @media (max-width:680px){
@@ -154,13 +174,14 @@ main{padding-top:24px}
 	.thead{grid-template-columns:22px 1fr;height:42px}
 	.thead span{display:none}
 	.thead::after{content:"انتخاب همه";font-size:12px}
-	.row{grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"chk num tot" "chk cus cus" "chk st act";gap:6px 12px;padding:14px;align-items:start}
+	.row{grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"chk num tot" "chk cus rc" "chk st act";gap:6px 12px;padding:14px;align-items:start}
 	.row .chk{grid-area:chk;margin-top:2px}
 	.row .c-num{grid-area:num;display:flex;align-items:baseline;gap:8px}
 	.row .c-num small{display:inline}
 	.row .c-cus{grid-area:cus}
 	.row .c-tot{grid-area:tot;text-align:left}
 	.row .c-tot small{display:none}
+	.row .c-rc{grid-area:rc;align-self:center}
 	.row .c-st{grid-area:st;margin-top:4px}
 	.row .c-act{grid-area:act;margin-top:4px;align-self:center}
 	.row .c-act .edit{display:inline-grid}

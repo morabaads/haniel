@@ -57,6 +57,7 @@ final class Haniel_Orders {
 			'font_url'    => '',
 			'per_page'    => 20,
 			'accent'      => '#18181b',
+			'receipt_key' => '',
 		);
 	}
 

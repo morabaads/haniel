@@ -33,13 +33,15 @@
 	function ltr(v) { return v ? '\u2066' + fa(v) + '\u2069' : ''; }
 	function slabel(s) { return STATUSES[s] || s; }
 
-	var toastT;
-	function toast(msg) {
+	var toastT, toastUndo = null;
+	function toast(msg, undo) {
 		var t = $('toast');
-		t.textContent = msg;
+		$('toastMsg').textContent = msg;
+		toastUndo = undo || null;
+		$('toastUndo').hidden = !undo;
 		t.classList.add('on');
 		clearTimeout(toastT);
-		toastT = setTimeout(function () { t.classList.remove('on'); }, 2600);
+		toastT = setTimeout(function () { t.classList.remove('on'); toastUndo = null; }, undo ? 6000 : 2600);
 	}
 
 	function api(path, opt) {
@@ -100,8 +102,28 @@
 		edit: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
 		next: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
 		prev: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
-		box: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>'
+		box: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>',
+		check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+		rc: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'
 	};
+
+	// اقدام سریع: مرحلهٔ بعدی رایج هر وضعیت
+	var NEXT = { pending: 'processing', 'on-hold': 'processing', processing: 'completed' };
+	var NEXT_LABEL = { processing: 'تأیید', completed: 'تکمیل' };
+	function nextOf(s) { var n = NEXT[s]; return n && STATUSES[n] ? n : ''; }
+	function qaBtn(o, cls, label) {
+		var n = nextOf(o.status);
+		if (!n) return '';
+		return '<button type="button" class="' + cls + '" data-to="' + esc(n) + '" title="تغییر به «' + esc(slabel(n)) + '»">' +
+			ICON.check + esc(label || NEXT_LABEL[n] || slabel(n)) + '</button>';
+	}
+	function findOrder(id) { return S.orders.find(function (o) { return o.id === id; }); }
+	function rcHtml(o) {
+		var n = (o.receipts || []).length;
+		return n
+			? '<button type="button" class="rc yes" title="مشاهدهٔ فیش">' + ICON.rc + 'فیش' + (n > 1 ? ' ' + fa(n) : '') + '</button>'
+			: '<span class="rc no">بدون فیش</span>';
+	}
 
 	function rowHtml(o) {
 		var sel = S.sel.has(o.id);
@@ -111,9 +133,9 @@
 			'<div class="cell c-cus"><b>' + esc(o.name || 'بدون نام') + '</b><small>' +
 				(o.phone ? '<a href="tel:' + esc(o.phone) + '" dir="ltr">' + esc(fa(o.phone)) + '</a>' : '—') +
 				(o.city ? '<span class="cty"> · ' + esc(o.city) + '</span>' : '') + '</small></div>' +
-			'<div class="cell c-city">' + esc(o.city || '—') + '</div>' +
 			'<div class="cell c-tot"><b>' + esc(fa(o.total)) + '</b><small>' + fa(o.items) + ' کالا</small></div>' +
-			'<div class="cell c-st"><div class="stw s-' + esc(o.status) + '"><select class="st" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div></div>' +
+			'<div class="cell c-rc">' + rcHtml(o) + '</div>' +
+			'<div class="cell c-st"><div class="stc"><div class="stw s-' + esc(o.status) + '"><select class="st" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div>' + qaBtn(o, 'qa') + '</div></div>' +
 			'<div class="cell c-act">' +
 				'<button type="button" class="ic img" title="خروجی تصویر" aria-label="خروجی تصویر">' + ICON.img + '</button>' +
 				'<a class="ic edit" href="' + esc(o.edit) + '" target="_blank" rel="noopener" title="مشاهده در پیشخوان" aria-label="مشاهده در پیشخوان">' + ICON.edit + '</a>' +
@@ -182,11 +204,17 @@
 
 	/* ---------------- تغییر وضعیت ---------------- */
 
-	function changeStatus(ids, status) {
+	function changeStatus(ids, status, noUndo) {
+		var prev = {};
+		ids.forEach(function (id) {
+			var o = findOrder(id) || (RV.order && RV.order.id === id ? RV.order : null);
+			if (o && o.status !== status) prev[id] = o.status;
+		});
 		return api('status', { method: 'POST', body: { ids: ids, status: status } }).then(function (d) {
 			var up = d.updated || [];
 			var map = {};
 			up.forEach(function (o) { map[o.id] = o; });
+			if (RV.order && map[RV.order.id]) { RV.order = map[RV.order.id]; renderReceiptFoot(); }
 			S.orders = S.orders.map(function (o) { return map[o.id] || o; });
 			if (S.status !== 'all') {
 				S.orders = S.orders.filter(function (o) { return o.status === S.status; });
@@ -199,8 +227,56 @@
 				? 'سفارش #' + fa(up[0].number) + ' → ' + slabel(status)
 				: fa(up.length) + ' سفارش → ' + slabel(status);
 			if (d.failed && d.failed.length) msg += ' (' + fa(d.failed.length) + ' ناموفق)';
-			toast(msg);
+			toast(msg, noUndo || !Object.keys(prev).length ? null : function () { undoStatus(prev); });
 		});
+	}
+
+	// بازگردانی وضعیت‌های قبلی (گروه‌بندی بر اساس وضعیت)
+	function undoStatus(prev) {
+		var groups = {};
+		Object.keys(prev).forEach(function (id) { (groups[prev[id]] = groups[prev[id]] || []).push(+id); });
+		var chain = Promise.resolve();
+		Object.keys(groups).forEach(function (st) {
+			chain = chain.then(function () { return changeStatus(groups[st], st, true); });
+		});
+		chain.then(function () { load(); toast('بازگردانده شد.'); }).catch(function (e) { toast(e.message); });
+	}
+
+	/* ---------------- نمایش فیش واریزی ---------------- */
+
+	var RV = { order: null };
+
+	function openReceipt(id) {
+		var o = findOrder(id);
+		if (!o) return;
+		RV.order = o;
+		$('rTitle').textContent = 'فیش واریزی سفارش #' + fa(o.number);
+		$('rSub').textContent = [o.name, fa(o.total), o.payment].filter(Boolean).join(' · ');
+		var urls = o.receipts || [];
+		$('rBody').innerHTML = urls.map(function (u, i) {
+			return '<a class="rimg" href="' + esc(u) + '" target="_blank" rel="noopener" title="باز کردن در اندازهٔ اصلی">' +
+				'<img src="' + esc(u) + '" alt="فیش ' + fa(i + 1) + '">' + (urls.length > 1 ? '<span>' + fa(i + 1) + ' از ' + fa(urls.length) + '</span>' : '') + '</a>';
+		}).join('');
+		renderReceiptFoot();
+		$('rModal').hidden = false;
+		document.body.style.overflow = 'hidden';
+	}
+
+	function renderReceiptFoot() {
+		var o = RV.order;
+		if (!o) return;
+		var n = nextOf(o.status);
+		$('rFoot').innerHTML = '<div class="rfoot">' +
+			'<div class="stw s-' + esc(o.status) + '"><select id="rSt" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div>' +
+			(n ? qaBtn(o, 'btn pri', n === 'processing' ? 'تأیید پرداخت' : 'تکمیل سفارش') : '') +
+			'</div>';
+	}
+
+	function closeReceipt() {
+		$('rModal').hidden = true;
+		$('rBody').innerHTML = '';
+		RV.order = null;
+		document.body.style.overflow = '';
 	}
 
 	/* ================= ساخت تصویر (Canvas) ================= */
@@ -330,21 +406,21 @@
 		if (draw) { ctx.fillStyle = LN2; ctx.fillRect(P + CW + 35, y + 4, 1.5, Math.max(yr, yl) - y - 8); }
 		y = Math.max(yr, yl) + 44;
 
-		/* --- اقلام --- */
-		var cTot = [P, 190], cPrice = [P + 190, 190], cQty = [P + 380, 100];
-		var nameR = R - 56, nameW = nameR - (P + 480) - 20;
+		/* --- اقلام: تصویر محصول + نام + تعداد برجسته + مبلغ --- */
+		var items = o.items || [];
+		var TH = 112;                                  // اندازهٔ تصویر محصول
+		var cTot = [P, 200], cQty = [P + 200, 124];
+		var nameR = R - TH - 26, nameW = nameR - (cQty[0] + cQty[1]) - 24;
+		var units = items.reduce(function (n, it) { return n + (+it.qty || 0); }, 0);
 		hline(y);
 		y += 6;
 		var hy = y + 30;
-		txt('#', R - 14, hy, 21, 500, MU, 'center');
-		txt('شرح کالا', nameR, hy, 21, 500, MU, 'right');
+		txt('کالاها  ·  ' + fa(items.length) + ' قلم، ' + fa(units) + ' عدد', R, hy, 21, 600, TX2, 'right');
 		txt('تعداد', cQty[0] + cQty[1] / 2, hy, 21, 500, MU, 'center');
-		txt('قیمت واحد', cPrice[0] + cPrice[1] / 2, hy, 21, 500, MU, 'center');
 		txt('مبلغ', cTot[0] + cTot[1] / 2, hy, 21, 500, MU, 'center');
 		y += 60;
 		hline(y);
 
-		var items = o.items || [];
 		items.forEach(function (it, i) {
 			ctx.font = font(27, 600);
 			var nl = wrap(ctx, it.name, nameW);
@@ -352,15 +428,59 @@
 			var ml = [];
 			(it.meta || []).forEach(function (m) { ml = ml.concat(wrap(ctx, m, nameW)); });
 			if (it.sku) ml.push('کد کالا: ' + it.sku);
-			var rh = Math.max(92, 52 + nl.length * 40 + ml.length * 33);
-			var ty = y + 26 + 20;
+			var priceLine = 'قیمت واحد  ' + fa(it.price);
+			var PAD = 24;
+			var textH = nl.length * 40 + ml.length * 33 + 38;
+			var rh = Math.max(TH, textH) + PAD * 2;
+			var top = y + PAD;
+			var cy = top + TH / 2;
+
+			// تصویر محصول
+			if (draw) {
+				var tx = R - TH;
+				ctx.save();
+				rrect(ctx, tx, top, TH, TH, 16);
+				ctx.clip();
+				ctx.fillStyle = '#f4f4f5';
+				ctx.fillRect(tx, top, TH, TH);
+				var im = !o._noimg && it._im;
+				if (im && im.naturalWidth) {
+					var sc = Math.max(TH / im.naturalWidth, TH / im.naturalHeight);
+					var dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+					ctx.drawImage(im, tx + (TH - dw) / 2, top + (TH - dh) / 2, dw, dh);
+				} else {
+					// جای خالی: آیکن جعبه
+					ctx.strokeStyle = '#d4d4d8'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+					var cx = tx + TH / 2, cyy = top + TH / 2;
+					ctx.beginPath();
+					ctx.moveTo(cx, cyy - 22); ctx.lineTo(cx + 24, cyy - 10); ctx.lineTo(cx + 24, cyy + 14); ctx.lineTo(cx, cyy + 26);
+					ctx.lineTo(cx - 24, cyy + 14); ctx.lineTo(cx - 24, cyy - 10); ctx.closePath();
+					ctx.moveTo(cx - 24, cyy - 10); ctx.lineTo(cx, cyy + 2); ctx.lineTo(cx + 24, cyy - 10);
+					ctx.moveTo(cx, cyy + 2); ctx.lineTo(cx, cyy + 26);
+					ctx.stroke();
+				}
+				ctx.restore();
+				ctx.strokeStyle = 'rgba(0,0,0,.06)'; ctx.lineWidth = 1.5;
+				rrect(ctx, tx + 0.75, top + 0.75, TH - 1.5, TH - 1.5, 16); ctx.stroke();
+			}
+
+			// نام، ویژگی‌ها و قیمت واحد
+			var ty = top + 20;
 			nl.forEach(function (l) { txt(l, nameR, ty, 27, 600, INK); ty += 40; });
 			ml.forEach(function (l) { txt(l, nameR, ty - 2, 22, 400, MU); ty += 33; });
-			var cy = y + 26 + 20;
-			txt(fa(i + 1), R - 14, cy, 22, 500, MU, 'center');
-			fit(fa(it.qty), cQty[0] + cQty[1] / 2, cy, 28, 700, INK, 'center', cQty[1] - 10);
-			fit(fa(it.price), cPrice[0] + cPrice[1] / 2, cy, 23, 400, TX2, 'center', cPrice[1] - 16);
-			fit(fa(it.total), cTot[0] + cTot[1] / 2, cy, 24, 700, INK, 'center', cTot[1] - 16);
+			txt(priceLine, nameR, ty + 4, 22, 400, TX2);
+
+			// تعداد: بیشتر از یک = پررنگ
+			var qw = 88, qh = 68, qx = cQty[0] + (cQty[1] - qw) / 2;
+			var many = (+it.qty || 0) > 1;
+			if (draw) {
+				ctx.fillStyle = many ? INK : '#f4f4f5';
+				rrect(ctx, qx, cy - qh / 2, qw, qh, 16); ctx.fill();
+			}
+			fit(fa(it.qty), qx + qw / 2, cy - 7, 32, 800, many ? '#fff' : INK, 'center', qw - 14);
+			txt('عدد', qx + qw / 2, cy + 21, 17, 500, many ? 'rgba(255,255,255,.7)' : MU, 'center');
+
+			fit(fa(it.total), cTot[0] + cTot[1] / 2, cy, 25, 700, INK, 'center', cTot[1] - 16);
 			y += rh;
 			hline(y, i === items.length - 1 ? LN : LN2);
 		});
@@ -423,7 +543,49 @@
 		ctx.fillStyle = '#fff';
 		ctx.fillRect(0, 0, W, h);
 		layout(ctx, o, true);
+		if (!o._noimg) {
+			// اگر تصویری از دامنهٔ دیگر بوم را «آلوده» کرد، بدون تصویر دوباره رسم کن تا خروجی گرفتن ممکن باشد.
+			try { ctx.getImageData(0, 0, 1, 1); } catch (e) { o._noimg = true; return drawOrder(o); }
+		}
 		return c;
+	}
+
+	/* ---------------- بارگذاری تصویر محصولات ---------------- */
+
+	function thumbUrl(id) {
+		var u = C.rest + 'thumb/' + id;
+		return u + (u.indexOf('?') > -1 ? '&' : '?') + '_wpnonce=' + encodeURIComponent(C.nonce);
+	}
+
+	function loadImg(urls) {
+		return new Promise(function (res) {
+			var list = urls.filter(Boolean);
+			(function next() {
+				var u = list.shift();
+				if (!u) { res(null); return; }
+				var im = new Image(), done = false;
+				var t = setTimeout(fail, 8000);
+				function fail() { if (done) return; done = true; clearTimeout(t); im.onload = im.onerror = null; next(); }
+				im.crossOrigin = 'anonymous';
+				im.decoding = 'async';
+				im.onload = function () { if (done) return; done = true; clearTimeout(t); res(im); };
+				im.onerror = fail;
+				im.src = u;
+			})();
+		});
+	}
+
+	var imgCache = {};
+	function prepImages(orders) {
+		var jobs = [];
+		orders.forEach(function (o) {
+			(o.items || []).forEach(function (it) {
+				if (!it.img) return;
+				if (!imgCache[it.img]) imgCache[it.img] = loadImg([it.img, it.imgid ? thumbUrl(it.imgid) : '']);
+				jobs.push(imgCache[it.img].then(function (im) { it._im = im; }));
+			});
+		});
+		return Promise.all(jobs);
 	}
 
 	// ادغام چند تصویر؛ برای محدودیت بوم در موبایل، در صورت نیاز به چند تصویر شکسته می‌شود.
@@ -522,6 +684,8 @@
 			var byId = {};
 			res.slice(1).forEach(function (r) { (r.orders || []).forEach(function (o) { byId[o.id] = o; }); });
 			M.orders = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+			return prepImages(M.orders);
+		}).then(function () {
 			M.canvases = M.orders.map(drawOrder);
 			return buildPreviews();
 		}).catch(function (e) {
@@ -600,8 +764,40 @@
 	});
 
 	$('list').addEventListener('click', function (e) {
-		var b = e.target.closest('.img');
-		if (b) openImages([+b.closest('.row').dataset.id]);
+		var row = e.target.closest('.row');
+		if (!row) return;
+		var id = +row.dataset.id;
+		if (e.target.closest('.img')) {
+			openImages([id]);
+		} else if (e.target.closest('.rc.yes')) {
+			openReceipt(id);
+		} else {
+			var q = e.target.closest('.qa');
+			if (!q) return;
+			q.disabled = true;
+			changeStatus([id], q.dataset.to).catch(function (err) { q.disabled = false; toast(err.message); });
+		}
+	});
+
+	$('rFoot').addEventListener('change', function (e) {
+		if (e.target.id !== 'rSt' || !RV.order) return;
+		var sel = e.target, prev = RV.order.status;
+		sel.disabled = true;
+		changeStatus([RV.order.id], sel.value).catch(function (err) { sel.value = prev; sel.disabled = false; toast(err.message); });
+	});
+	$('rFoot').addEventListener('click', function (e) {
+		var q = e.target.closest('[data-to]');
+		if (!q || !RV.order) return;
+		q.disabled = true;
+		changeStatus([RV.order.id], q.dataset.to).catch(function (err) { q.disabled = false; toast(err.message); });
+	});
+	$('rClose').addEventListener('click', closeReceipt);
+	$('rModal').addEventListener('click', function (e) { if (e.target === this) closeReceipt(); });
+	$('toastUndo').addEventListener('click', function () {
+		var fn = toastUndo;
+		toastUndo = null;
+		$('toast').classList.remove('on');
+		if (fn) fn();
 	});
 
 	$('all').addEventListener('change', function () {
@@ -635,7 +831,11 @@
 	$('merge').addEventListener('change', buildPreviews);
 	$('mClose').addEventListener('click', closeModal);
 	$('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
-	document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
+	document.addEventListener('keydown', function (e) {
+		if (e.key !== 'Escape') return;
+		if (!$('rModal').hidden) closeReceipt();
+		else if (!$('modal').hidden) closeModal();
+	});
 	$('mSave').addEventListener('click', download);
 	$('mShare').addEventListener('click', function () {
 		navigator.share({ files: M.files }).catch(function () {});
