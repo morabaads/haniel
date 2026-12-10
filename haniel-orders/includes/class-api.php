@@ -119,7 +119,8 @@ class Haniel_Orders_API {
 
 	const IMG_RE    = '~^https?://[^\s"\'<>]+\.(?:jpe?g|png|webp|gif|bmp|heic|heif)(?:\?[^\s"\'<>]*)?$~i';
 	const IMG_ANY   = '~https?://[^\s"\'<>,]+\.(?:jpe?g|png|webp|gif|bmp|heic|heif)~i';
-	const ID_KEY_RE = '~receipt|reciept|fish|fiche|resid|rasid|upload|attach|file|image|photo|pic|فیش|رسید~iu';
+	const ID_KEY_RE = '~receipt|reciept|fish|fiche|resid|rasid|upload|attach|file|image|photo|pic|shetab|westaweb|فیش|رسید~iu';
+	const C2C_RE    = '~shetab|card|kart|c2c|bacs|فیش|رسید|کارت~iu';
 
 	private static function receipt_keys() {
 		$raw = (string) Haniel_Orders::settings()['receipt_key'];
@@ -137,8 +138,19 @@ class Haniel_Orders_API {
 			$v = get_object_vars( $v );
 		}
 		if ( is_array( $v ) ) {
-			foreach ( $v as $x ) {
-				self::collect( $x, $id_ok, $found, $depth + 1 );
+			// فیلدهای متنی (مثل شماره پیگیری) هرگز به‌عنوان شناسهٔ تصویر خوانده نمی‌شوند.
+			if ( isset( $v['type'] ) && 'text' === $v['type'] ) {
+				return;
+			}
+			if ( isset( $v['field_id'] ) && isset( self::shetab_text_fields()[ (string) $v['field_id'] ] ) ) {
+				return;
+			}
+			foreach ( $v as $k => $x ) {
+				if ( is_string( $k ) && isset( self::shetab_text_fields()[ $k ] ) ) {
+					continue;
+				}
+				$ok = $id_ok || ( is_string( $k ) && preg_match( self::ID_KEY_RE, $k ) );
+				self::collect( $x, $ok, $found, $depth + 1 );
 			}
 			return;
 		}
@@ -171,15 +183,102 @@ class Haniel_Orders_API {
 		}
 	}
 
+	/**
+	 * فیلدهای متنی افزونهٔ کارت‌به‌کارت «شتاب» (مثل شماره پیگیری) از تنظیمات خودش.
+	 *
+	 * @return array field_id => label
+	 */
+	private static function shetab_text_fields() {
+		static $fields = null;
+		if ( null !== $fields ) {
+			return $fields;
+		}
+		$fields = array();
+		$opt    = get_option( 'woocommerce_shetab_fields' );
+		if ( is_array( $opt ) ) {
+			foreach ( $opt as $row ) {
+				if ( is_array( $row ) && ! empty( $row['field_id'] ) && ( empty( $row['field_type'] ) || 'text' === $row['field_type'] ) ) {
+					$fields[ (string) $row['field_id'] ] = ! empty( $row['field_label'] ) ? (string) $row['field_label'] : (string) $row['field_id'];
+				}
+			}
+		}
+		return $fields;
+	}
+
+	private static function flat_text( $v, &$out, $depth = 0 ) {
+		if ( $depth > 3 ) {
+			return;
+		}
+		if ( is_array( $v ) ) {
+			foreach ( $v as $x ) {
+				self::flat_text( $x, $out, $depth + 1 );
+			}
+		} elseif ( is_scalar( $v ) && '' !== trim( (string) $v ) ) {
+			$out[] = self::text( $v );
+		}
+	}
+
+	/** مقدار یک فیلد شتاب در متاها: کلید هم‌نام (با یا بدون پیشوند) یا داخل آرایه‌ای از داده‌های شتاب. */
+	private static function field_values( $key, $value, $fid ) {
+		$k = strtolower( $key );
+		$f = strtolower( $fid );
+		$vendor = (bool) preg_match( '~shetab|westaweb~i', $key );
+		if ( ltrim( $k, '_' ) === ltrim( $f, '_' ) || ( $vendor && substr( $k, -strlen( $f ) - 1 ) === '_' . $f ) ) {
+			return $value;
+		}
+		if ( is_array( $value ) && $vendor ) {
+			if ( array_key_exists( $fid, $value ) ) {
+				return $value[ $fid ];
+			}
+			foreach ( $value as $row ) {
+				if ( is_array( $row ) && isset( $row['field_id'] ) && (string) $row['field_id'] === (string) $fid ) {
+					return isset( $row['values'] ) ? $row['values'] : ( isset( $row['value'] ) ? $row['value'] : null );
+				}
+			}
+		}
+		return null;
+	}
+
+	/** اطلاعات متنی واریز (شماره پیگیری و…) برای سفارش‌های شتاب. */
+	private static function payinfo( WC_Order $o ) {
+		$fields = self::shetab_text_fields();
+		if ( ! $fields ) {
+			return array();
+		}
+		$info = array();
+		foreach ( $fields as $fid => $label ) {
+			$vals = array();
+			foreach ( $o->get_meta_data() as $m ) {
+				$d = $m->get_data();
+				$v = self::field_values( (string) $d['key'], $d['value'], $fid );
+				if ( null !== $v ) {
+					self::flat_text( $v, $vals );
+				}
+			}
+			$vals = array_values( array_unique( array_filter( $vals ) ) );
+			if ( $vals ) {
+				$info[] = array(
+					'label' => self::text( $label ),
+					'value' => implode( ' ، ', array_slice( $vals, 0, 5 ) ),
+				);
+			}
+		}
+		return $info;
+	}
+
 	/** فیش‌های یک سفارش از روی متاها (بدون کوئری اضافه؛ متاها همراه سفارش بارگذاری شده‌اند). */
 	private static function receipts( WC_Order $o ) {
 		$keys  = self::receipt_keys();
+		$texts = array_keys( self::shetab_text_fields() );
 		$found = array();
 		foreach ( $o->get_meta_data() as $m ) {
 			$d   = $m->get_data();
 			$key = (string) $d['key'];
 			if ( $keys && ! in_array( $key, $keys, true ) ) {
 				continue;
+			}
+			if ( ! $keys && in_array( ltrim( $key, '_' ), $texts, true ) ) {
+				continue; // فیلد متنی شتاب است، نه تصویر.
 			}
 			$id_ok = $keys || preg_match( self::ID_KEY_RE, $key );
 			self::collect( $d['value'], $id_ok, $found );
@@ -248,8 +347,10 @@ class Haniel_Orders_API {
 			'total'  => self::money( $o->get_total(), $o ),
 			'items'    => $o->get_item_count(),
 			'edit'     => $o->get_edit_order_url(),
-			'payment'  => $o->get_payment_method_title(),
+			'payment'  => self::text( $o->get_payment_method_title() ),
+			'c2c'      => (bool) preg_match( self::C2C_RE, $o->get_payment_method() . ' ' . $o->get_payment_method_title() ),
 			'receipts' => self::receipts( $o ),
+			'payinfo'  => self::payinfo( $o ),
 		);
 	}
 

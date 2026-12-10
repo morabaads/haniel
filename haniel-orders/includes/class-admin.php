@@ -73,6 +73,64 @@ class Haniel_Orders_Admin {
 		return $out;
 	}
 
+	/**
+	 * ابزار بررسی: متاهای یک سفارش را نشان می‌دهد تا معلوم شود فیش با چه کلیدی ذخیره شده.
+	 * فقط خواندنی و فقط برای مدیر فروشگاه.
+	 */
+	private static function inspector() {
+		$num = isset( $_GET['hnl_check'] ) ? absint( wp_unslash( $_GET['hnl_check'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		?>
+		<hr>
+		<h2>بررسی یک سفارش</h2>
+		<p>شناسهٔ (شمارهٔ) سفارشی را که مشتری برایش فیش آپلود کرده وارد کنید تا ببینید اطلاعات آن کجا ذخیره شده است.</p>
+		<form method="get">
+			<input type="hidden" name="page" value="haniel-orders">
+			<input type="number" name="hnl_check" min="1" value="<?php echo $num ? esc_attr( $num ) : ''; ?>" class="small-text" style="width:120px" dir="ltr">
+			<?php submit_button( 'بررسی', 'secondary', '', false ); ?>
+		</form>
+		<?php
+		if ( ! $num ) {
+			return;
+		}
+		$order = wc_get_order( $num );
+		if ( ! $order instanceof WC_Order ) {
+			echo '<p>سفارشی با این شماره پیدا نشد.</p>';
+			return;
+		}
+		$rows = array();
+		foreach ( $order->get_meta_data() as $m ) {
+			$d      = $m->get_data();
+			$val    = is_scalar( $d['value'] ) ? (string) $d['value'] : wp_json_encode( $d['value'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			$rows[] = array( (string) $d['key'], $val );
+		}
+		$atts = get_children(
+			array(
+				'post_parent' => $order->get_id(),
+				'post_type'   => 'attachment',
+				'numberposts' => 10,
+				'fields'      => 'ids',
+			)
+		);
+		?>
+		<p>
+			روش پرداخت: <code><?php echo esc_html( $order->get_payment_method() ); ?></code>
+			· وضعیت: <code><?php echo esc_html( $order->get_status() ); ?></code>
+			· پیوست‌های سفارش: <code dir="ltr"><?php echo esc_html( $atts ? implode( ', ', $atts ) : '—' ); ?></code>
+		</p>
+		<table class="widefat striped" style="max-width:900px">
+			<thead><tr><th style="width:260px">کلید</th><th>مقدار (خلاصه)</th></tr></thead>
+			<tbody>
+			<?php foreach ( $rows as $r ) : ?>
+				<tr><td dir="ltr"><code><?php echo esc_html( $r[0] ); ?></code></td><td dir="ltr" style="word-break:break-all"><?php echo esc_html( mb_substr( $r[1], 0, 200 ) ); ?></td></tr>
+			<?php endforeach; ?>
+			<?php if ( ! $rows ) : ?>
+				<tr><td colspan="2">متایی ثبت نشده است.</td></tr>
+			<?php endif; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
 	public static function page() {
 		$s   = Haniel_Orders::settings();
 		$opt = Haniel_Orders::OPTION;
@@ -132,6 +190,8 @@ class Haniel_Orders_Admin {
 				</table>
 				<?php submit_button(); ?>
 			</form>
+
+			<?php self::inspector(); ?>
 		</div>
 		<?php
 	}

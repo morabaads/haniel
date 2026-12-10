@@ -110,7 +110,25 @@
 	// اقدام سریع: مرحلهٔ بعدی رایج هر وضعیت
 	var NEXT = { pending: 'processing', 'on-hold': 'processing', processing: 'completed' };
 	var NEXT_LABEL = { processing: 'تأیید', completed: 'تکمیل' };
-	function nextOf(s) { var n = NEXT[s]; return n && STATUSES[n] ? n : ''; }
+	// وضعیت‌های افزونه‌ها (مثل «در انتظار تایید رسید» شتاب) از روی عنوانشان شناخته می‌شوند.
+	var RE_APPROVE = /تا[یئ]ی?ید\s*رسید|approval/i, RE_UPLOAD = /آپلود\s*رسید|upload/i;
+	function nextOf(s) {
+		var n = NEXT[s];
+		if (!n && RE_APPROVE.test(STATUSES[s] || '')) n = 'processing';
+		return n && STATUSES[n] ? n : '';
+	}
+	var KNOWN = { pending: 1, processing: 1, 'on-hold': 1, completed: 1, cancelled: 1, refunded: 1, failed: 1, 'checkout-draft': 1 };
+	function dotColor(s) {
+		if (DOT[s]) return DOT[s];
+		var l = STATUSES[s] || '';
+		if (RE_APPROVE.test(l)) return '#f59e0b';
+		if (RE_UPLOAD.test(l)) return '#fb923c';
+		return '#a1a1aa';
+	}
+	function stwHtml(o, selAttrs) {
+		var st = KNOWN[o.status] ? '' : ' style="--dot:' + dotColor(o.status) + '"';
+		return '<div class="stw s-' + esc(o.status) + '"' + st + '><select ' + selAttrs + ' aria-label="وضعیت">' + statusOptions(o.status) + '</select></div>';
+	}
 	function qaBtn(o, cls, label) {
 		var n = nextOf(o.status);
 		if (!n) return '';
@@ -120,9 +138,10 @@
 	function findOrder(id) { return S.orders.find(function (o) { return o.id === id; }); }
 	function rcHtml(o) {
 		var n = (o.receipts || []).length;
-		return n
-			? '<button type="button" class="rc yes" title="مشاهدهٔ فیش">' + ICON.rc + 'فیش' + (n > 1 ? ' ' + fa(n) : '') + '</button>'
-			: '<span class="rc no">بدون فیش</span>';
+		if (n) return '<button type="button" class="rc yes" title="مشاهدهٔ فیش">' + ICON.rc + 'فیش' + (n > 1 ? ' ' + fa(n) : '') + '</button>';
+		if ((o.payinfo || []).length) return '<button type="button" class="rc yes info" title="مشاهدهٔ اطلاعات واریز">' + ICON.rc + 'اطلاعات واریز</button>';
+		if (o.c2c) return '<span class="rc no">بدون فیش</span>';
+		return '<span class="rc pay" title="' + esc(o.payment) + '">' + esc(o.payment || '—') + '</span>';
 	}
 
 	function rowHtml(o) {
@@ -135,7 +154,7 @@
 				(o.city ? '<span class="cty"> · ' + esc(o.city) + '</span>' : '') + '</small></div>' +
 			'<div class="cell c-tot"><b>' + esc(fa(o.total)) + '</b><small>' + fa(o.items) + ' کالا</small></div>' +
 			'<div class="cell c-rc">' + rcHtml(o) + '</div>' +
-			'<div class="cell c-st"><div class="stc"><div class="stw s-' + esc(o.status) + '"><select class="st" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div>' + qaBtn(o, 'qa') + '</div></div>' +
+			'<div class="cell c-st"><div class="stc">' + stwHtml(o, 'class="st"') + qaBtn(o, 'qa') + '</div></div>' +
 			'<div class="cell c-act">' +
 				'<button type="button" class="ic img" title="خروجی تصویر" aria-label="خروجی تصویر">' + ICON.img + '</button>' +
 				'<a class="ic edit" href="' + esc(o.edit) + '" target="_blank" rel="noopener" title="مشاهده در پیشخوان" aria-label="مشاهده در پیشخوان">' + ICON.edit + '</a>' +
@@ -250,10 +269,12 @@
 		var o = findOrder(id);
 		if (!o) return;
 		RV.order = o;
-		$('rTitle').textContent = 'فیش واریزی سفارش #' + fa(o.number);
+		var urls = o.receipts || [], info = o.payinfo || [];
+		$('rTitle').textContent = (urls.length ? 'فیش واریزی' : 'اطلاعات واریز') + ' سفارش #' + fa(o.number);
 		$('rSub').textContent = [o.name, fa(o.total), o.payment].filter(Boolean).join(' · ');
-		var urls = o.receipts || [];
-		$('rBody').innerHTML = urls.map(function (u, i) {
+		$('rBody').innerHTML = (info.length ? '<dl class="pinfo">' + info.map(function (f) {
+			return '<div><dt>' + esc(f.label) + '</dt><dd dir="auto">' + esc(fa(f.value)) + '</dd></div>';
+		}).join('') + '</dl>' : '') + urls.map(function (u, i) {
 			return '<a class="rimg" href="' + esc(u) + '" target="_blank" rel="noopener" title="باز کردن در اندازهٔ اصلی">' +
 				'<img src="' + esc(u) + '" alt="فیش ' + fa(i + 1) + '">' + (urls.length > 1 ? '<span>' + fa(i + 1) + ' از ' + fa(urls.length) + '</span>' : '') + '</a>';
 		}).join('');
@@ -267,7 +288,7 @@
 		if (!o) return;
 		var n = nextOf(o.status);
 		$('rFoot').innerHTML = '<div class="rfoot">' +
-			'<div class="stw s-' + esc(o.status) + '"><select id="rSt" aria-label="وضعیت">' + statusOptions(o.status) + '</select></div>' +
+			stwHtml(o, 'id="rSt"') +
 			(n ? qaBtn(o, 'btn pri', n === 'processing' ? 'تأیید پرداخت' : 'تکمیل سفارش') : '') +
 			'</div>';
 	}
@@ -379,7 +400,7 @@
 		var sw = ctx.measureText(sl).width;
 		txt(sl, P, y + 82, 24, 500, TX2, 'left');
 		if (draw) {
-			ctx.fillStyle = DOT[o.status] || MU;
+			ctx.fillStyle = dotColor(o.status);
 			ctx.beginPath(); ctx.arc(P + sw + 18, y + 82, 7, 0, Math.PI * 2); ctx.fill();
 		}
 		y += 136;
@@ -769,7 +790,7 @@
 		var id = +row.dataset.id;
 		if (e.target.closest('.img')) {
 			openImages([id]);
-		} else if (e.target.closest('.rc.yes')) {
+		} else if (e.target.closest('button.rc')) {
 			openReceipt(id);
 		} else {
 			var q = e.target.closest('.qa');
