@@ -39,7 +39,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 .tabs::-webkit-scrollbar{display:none}
 .tab{position:relative;flex:none;padding:10px 0 12px;font-size:13.5px;color:var(--tx2);cursor:pointer;white-space:nowrap;transition:color .15s}
 .tab:hover{color:var(--tx)}
-.tab i{font-style:normal;font-size:11.5px;color:var(--mu);margin-inline-start:6px;font-variant-numeric:tabular-nums}
+.tab i{font-style:normal;font-size:11.5px;color:var(--mu);margin-inline-start:6px}
 .tab.on{color:var(--tx);font-weight:600}
 .tab.on::after{content:"";position:absolute;inset:auto 0 -1px 0;height:2px;border-radius:2px;background:var(--ac)}
 
@@ -53,8 +53,8 @@ main{padding-top:24px}
 .row:hover{background:#fcfcfd}
 .row.sel{background:#f7f7f8}
 .cell{min-width:0}
-.c-num b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
-.c-num small,.c-cus small{display:block;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.c-num b{display:block;font-weight:600}
+.c-num small,.c-cus small{display:block;font-size:12px;color:var(--mu);white-space:nowrap}
 .c-cus b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-cus small a:hover{color:var(--tx)}
 
@@ -74,7 +74,7 @@ main{padding-top:24px}
 .qa svg{width:14px;height:14px;stroke-width:2.2}
 .qa:hover{background:var(--ac);border-color:var(--ac);color:#fff}
 .qa:disabled{opacity:.4;pointer-events:none}
-.c-tot b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c-tot b{font-weight:600;white-space:nowrap}
 .c-tot small{display:block;font-size:12px;color:var(--mu)}
 .c-act{display:flex;justify-content:flex-end;gap:2px}
 .c-act .ic{width:34px;height:34px;color:var(--mu)}
@@ -105,7 +105,7 @@ main{padding-top:24px}
 
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 4px;color:var(--mu);font-size:12.5px}
 .pager>div{display:flex;align-items:center;gap:6px}
-.pager .pg{font-variant-numeric:tabular-nums;padding:0 6px;color:var(--tx2)}
+.pager .pg{padding:0 6px;color:var(--tx2)}
 
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--ln2);background:var(--card);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,opacity .15s}
@@ -118,7 +118,7 @@ main{padding-top:24px}
 /* ---------- floating bulk bar ---------- */
 .bulk{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 8px;padding-inline-start:16px;background:#18181b;color:#fafafa;border-radius:16px;box-shadow:0 12px 32px -8px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.12);animation:up .2s ease-out;max-width:calc(100vw - 24px)}
 @keyframes up{from{opacity:0;transform:translate(-50%,10px)}}
-.bulk .cnt{font-size:13px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bulk .cnt{font-size:13px;font-weight:500;white-space:nowrap}
 .bulk .sep{width:1px;height:20px;background:rgba(255,255,255,.14);margin:0 4px}
 .bulk .stw::before{display:none}
 .bulk select{height:36px;padding-inline-start:12px;border-color:rgba(255,255,255,.14);background-color:rgba(255,255,255,.06);color:#fafafa;border-radius:10px}
@@ -145,7 +145,7 @@ main{padding-top:24px}
 .pinfo{display:grid;gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
 .pinfo div{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;background:#fff}
 .pinfo dt{color:var(--tx2);font-size:13px}
-.pinfo dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-all}
+.pinfo dd{margin:0;font-weight:600;word-break:break-all}
 .rfoot{display:flex;gap:8px;width:100%;align-items:center}
 .rfoot .stw select{height:38px}
 .sw{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--tx2);cursor:pointer;user-select:none}
@@ -201,6 +201,8 @@ main{padding-top:24px}
 	.bulk .stw select{width:100%}
 	.bulk #bulkApply{order:3}
 	.bulk #bulkImg{order:3}
+	.toast{top:auto;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,8px);width:max-content;max-width:calc(100vw - 24px)}
+	.toast.on{transform:translate(-50%,0)}
 	.modal{padding:0;align-items:flex-end}
 	.sheet{border-radius:20px 20px 0 0;max-height:94vh}
 	.sheet-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
