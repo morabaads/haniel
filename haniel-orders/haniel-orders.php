@@ -106,6 +106,11 @@ final class Haniel_Orders {
 		if ( empty( $wp->query_vars[ self::QUERY_VAR ] ) ) {
 			return;
 		}
+		// مانیفست نصب روی گوشی (بدون اطلاعات حساس؛ مرورگر آن را بدون کوکی درخواست می‌کند).
+		if ( isset( $_GET['hnl_manifest'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::manifest();
+			exit;
+		}
 		if ( ! function_exists( 'WC' ) ) {
 			wp_die( 'ووکامرس فعال نیست.', '', array( 'response' => 503 ) );
 		}
@@ -125,6 +130,35 @@ final class Haniel_Orders {
 
 		require HNL_ORDERS_DIR . 'includes/view-panel.php';
 		exit;
+	}
+
+	private static function manifest() {
+		$s     = self::settings();
+		$url   = self::panel_url();
+		$path  = wp_parse_url( $url, PHP_URL_PATH );
+		$icons = HNL_ORDERS_URL . 'assets/icons/';
+		header( 'Content-Type: application/manifest+json; charset=utf-8' );
+		header( 'Cache-Control: public, max-age=86400' );
+		echo wp_json_encode(
+			array(
+				'name'             => 'سفارشات · ' . $s['store_name'],
+				'short_name'       => 'سفارشات',
+				'start_url'        => $url,
+				'scope'            => $path ? $path : '/',
+				'display'          => 'standalone',
+				'orientation'      => 'portrait',
+				'background_color' => '#fafafa',
+				'theme_color'      => '#ffffff',
+				'dir'              => 'rtl',
+				'lang'             => 'fa',
+				'icons'            => array(
+					array( 'src' => $icons . 'icon-192.png', 'sizes' => '192x192', 'type' => 'image/png' ),
+					array( 'src' => $icons . 'icon-512.png', 'sizes' => '512x512', 'type' => 'image/png' ),
+					array( 'src' => $icons . 'icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable' ),
+				),
+			),
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+		);
 	}
 
 	public static function rest() {

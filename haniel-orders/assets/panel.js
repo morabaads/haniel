@@ -6,7 +6,9 @@
 	var STATUSES = C.statuses || {};
 	var $ = function (id) { return document.getElementById(id); };
 
-	var S = { status: 'all', page: 1, pages: 1, total: 0, search: '', orders: [], sel: new Set(), counts: {} };
+	var S = { status: 'all', page: 1, pages: 1, total: 0, search: '', orders: [], sel: new Set(), counts: {}, selMode: false, loading: false };
+	var isMobile = function () { return window.matchMedia('(max-width:680px)').matches; };
+	function buzz(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms || 8); } catch (e) {} } }
 	var listCtrl = null;
 
 	/* ---------------- ابزارها ---------------- */
@@ -32,6 +34,16 @@
 	// جلوگیری از جابه‌جا شدن ارقام و خط تیره در متن راست‌به‌چپ (تلفن، کد پستی)
 	function ltr(v) { return v ? '\u2066' + fa(v) + '\u2069' : ''; }
 	function slabel(s) { return STATUSES[s] || s; }
+	// زمان نسبی برای موبایل: «۵ دقیقه پیش»
+	function rel(ts) {
+		if (!ts) return '';
+		var d = Math.max(0, Date.now() / 1000 - ts);
+		if (d < 60) return 'همین الان';
+		if (d < 3600) return fa(Math.floor(d / 60)) + ' دقیقه پیش';
+		if (d < 86400) return fa(Math.floor(d / 3600)) + ' ساعت پیش';
+		if (d < 7 * 86400) return fa(Math.floor(d / 86400)) + ' روز پیش';
+		return dFmt.format(new Date(ts * 1000));
+	}
 
 	var toastT, toastUndo = null;
 	function toast(msg, undo) {
@@ -104,7 +116,9 @@
 		prev: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
 		box: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>',
 		check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-		rc: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'
+		rc: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>',
+		tel: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+		down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'
 	};
 
 	// اقدام سریع: مرحلهٔ بعدی رایج هر وضعیت
@@ -159,46 +173,107 @@
 				'<button type="button" class="ic img" title="خروجی تصویر" aria-label="خروجی تصویر">' + ICON.img + '</button>' +
 				'<a class="ic edit" href="' + esc(o.edit) + '" target="_blank" rel="noopener" title="مشاهده در پیشخوان" aria-label="مشاهده در پیشخوان">' + ICON.edit + '</a>' +
 			'</div>' +
+			mobHtml(o) +
 		'</div>';
 	}
 
+	// کارت موبایل: همه‌چیز در دسترس انگشت شست
+	function mobHtml(o) {
+		var n = nextOf(o.status);
+		var dot = KNOWN[o.status] ? '' : ' style="--dot:' + dotColor(o.status) + '"';
+		return '<div class="m">' +
+			'<div class="m1"><b class="m-name">' + esc(o.name || 'بدون نام') + '</b><b class="m-tot">' + esc(fa(o.total)) + '</b></div>' +
+			'<div class="m2">#' + esc(fa(o.number)) + ' · ' + esc(rel(o.date)) + (o.city ? ' · ' + esc(o.city) : '') + ' · ' + fa(o.items) + ' کالا</div>' +
+			'<div class="m3"><button type="button" class="spill s-' + esc(o.status) + '"' + dot + '>' + esc(slabel(o.status)) + ICON.down + '</button>' + rcHtml(o) + '</div>' +
+			'<div class="m4">' +
+				(n ? '<button type="button" class="qa mqa" data-to="' + esc(n) + '">' + ICON.check + (RE_APPROVE.test(STATUSES[o.status] || '') || o.status === 'on-hold' || o.status === 'pending' ? 'تأیید پرداخت' : 'تکمیل سفارش') + '</button>' : '<span class="m-sp"></span>') +
+				(o.phone ? '<a class="mic" href="tel:' + esc(o.phone) + '" aria-label="تماس">' + ICON.tel + '</a>' : '') +
+				'<button type="button" class="mic img" aria-label="خروجی تصویر">' + ICON.img + '</button>' +
+			'</div>' +
+		'</div>';
+	}
+
+	function emptyHtml() {
+		return '<div class="empty">' + ICON.box + '<div>' + (S.search ? 'سفارشی با این مشخصات پیدا نشد' : 'سفارشی در این بخش نیست') + '</div></div>';
+	}
+
+	function renderMore() {
+		var more = $('more');
+		if (S.page < S.pages) more.innerHTML = '<button type="button" class="btn" id="moreBtn">' + (S.loading ? '<span class="spinner sm"></span>' : 'سفارش‌های بیشتر') + '</button>';
+		else more.innerHTML = '';
+		$('summary').textContent = S.total ? (S.orders.length < S.total ? fa(S.orders.length) + ' از ' : '') + fa(S.total) + ' سفارش' : '';
+	}
+
 	function renderList() {
-		var list = $('list');
-		if (!S.orders.length) {
-			list.innerHTML = '<div class="empty">' + ICON.box + '<div>' + (S.search ? 'سفارشی با این مشخصات پیدا نشد' : 'سفارشی در این بخش نیست') + '</div></div>';
-		} else {
-			list.innerHTML = S.orders.map(rowHtml).join('');
-		}
-		$('summary').textContent = S.total ? fa(S.total) + ' سفارش' : '';
-		var p = '';
-		if (S.pages > 1) {
-			p = '<button type="button" class="btn" data-p="' + (S.page - 1) + '"' + (S.page <= 1 ? ' disabled' : '') + ' aria-label="قبلی">' + ICON.prev + '</button>' +
-				'<span class="pg">صفحه ' + fa(S.page) + ' از ' + fa(S.pages) + '</span>' +
-				'<button type="button" class="btn" data-p="' + (S.page + 1) + '"' + (S.page >= S.pages ? ' disabled' : '') + ' aria-label="بعدی">' + ICON.next + '</button>';
-		}
-		$('pager').innerHTML = p;
+		$('list').innerHTML = S.orders.length ? S.orders.map(rowHtml).join('') : emptyHtml();
+		renderMore();
 		syncSel();
 	}
 
+	function cacheKey() { return 'hnl:' + S.status + ':' + S.search; }
+
+	function fetchPage(page) {
+		var params = { page: page };
+		if (S.status !== 'all') params.status = S.status;
+		if (S.search) params.search = S.search;
+		return api('orders', { params: params, signal: listCtrl.signal });
+	}
+
+	// بارگذاری از ابتدا؛ اگر نسخهٔ قبلی همین فهرست در حافظهٔ تب باشد، فوراً نمایش داده می‌شود.
 	function load() {
 		if (listCtrl) listCtrl.abort();
 		listCtrl = new AbortController();
+		S.loading = true;
 		$('refresh').classList.add('spin');
-		if (!S.orders.length) $('list').innerHTML = new Array(6).join('<div class="skel"></div>');
-		var params = { page: S.page };
-		if (S.status !== 'all') params.status = S.status;
-		if (S.search) params.search = S.search;
-		return api('orders', { params: params, signal: listCtrl.signal }).then(function (d) {
+		if (!S.orders.length) {
+			var cached = null;
+			try { cached = JSON.parse(sessionStorage.getItem(cacheKey()) || 'null'); } catch (e) {}
+			if (cached && cached.orders) {
+				S.orders = cached.orders; S.total = cached.total; S.pages = cached.pages; S.page = 1;
+				renderList();
+			} else {
+				$('list').innerHTML = new Array(6).join('<div class="skel"></div>');
+			}
+		}
+		return fetchPage(1).then(function (d) {
+			S.page = 1;
 			S.orders = d.orders || [];
 			S.total = d.total || 0;
 			S.pages = d.pages || 1;
 			S.sel.clear();
+			S.loading = false;
 			renderList();
-			window.scrollTo({ top: 0 });
+			try { sessionStorage.setItem(cacheKey(), JSON.stringify(d)); } catch (e) {}
 		}).catch(function (e) {
 			if (e.name === 'AbortError') return;
-			$('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+			S.loading = false;
+			if (!S.orders.length) $('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+			else toast(e.message);
 		}).finally(function () { $('refresh').classList.remove('spin'); });
+	}
+
+	// صفحهٔ بعد (اسکرول بی‌پایان)
+	function loadMore() {
+		if (S.loading || S.page >= S.pages) return;
+		S.loading = true;
+		renderMore();
+		if (!listCtrl) listCtrl = new AbortController();
+		fetchPage(S.page + 1).then(function (d) {
+			var have = {};
+			S.orders.forEach(function (o) { have[o.id] = 1; });
+			var add = (d.orders || []).filter(function (o) { return !have[o.id]; });
+			S.page = d.page || S.page + 1;
+			S.pages = d.pages || S.pages;
+			S.total = d.total || S.total;
+			S.orders = S.orders.concat(add);
+			$('list').insertAdjacentHTML('beforeend', add.map(rowHtml).join(''));
+		}).catch(function (e) {
+			if (e.name !== 'AbortError') toast(e.message);
+		}).finally(function () {
+			S.loading = false;
+			renderMore();
+			syncSel();
+		});
 	}
 
 	/* ---------------- انتخاب ---------------- */
@@ -208,8 +283,16 @@
 		var all = $('all');
 		all.checked = n > 0 && n === S.orders.length;
 		all.indeterminate = n > 0 && n < S.orders.length;
-		$('bulk').hidden = n === 0;
-		$('cnt').textContent = fa(n) + ' سفارش انتخاب شده';
+		$('bulk').hidden = n === 0 && !S.selMode;
+		document.body.classList.toggle('selmode', S.selMode || n > 0);
+		$('cnt').textContent = n ? fa(n) + ' سفارش انتخاب شده' : 'سفارش‌ها را انتخاب کنید';
+		['bulkApply', 'bulkImg', 'bulkSt'].forEach(function (id) { $(id).disabled = n === 0; });
+	}
+
+	function exitSelMode() {
+		Array.from(S.sel).forEach(function (id) { setSel(id, false); });
+		S.selMode = false;
+		syncSel();
 	}
 
 	function setSel(id, on) {
@@ -240,8 +323,10 @@
 				S.total -= up.filter(function (o) { return o.status !== S.status; }).length;
 			}
 			S.sel.clear();
+			S.selMode = false;
 			renderList();
 			loadCounts();
+			buzz(12);
 			var msg = up.length === 1
 				? 'سفارش #' + fa(up[0].number) + ' → ' + slabel(status)
 				: fa(up.length) + ' سفارش → ' + slabel(status);
@@ -758,11 +843,116 @@
 
 	$('refresh').addEventListener('click', function () { load(); loadCounts(); });
 
-	$('pager').addEventListener('click', function (e) {
-		var b = e.target.closest('[data-p]');
-		if (!b || b.disabled) return;
-		S.page = +b.dataset.p;
-		load();
+	// اسکرول بی‌پایان
+	$('more').addEventListener('click', function (e) { if (e.target.closest('#moreBtn')) loadMore(); });
+	if ('IntersectionObserver' in window) {
+		new IntersectionObserver(function (en) { if (en[0].isIntersecting) loadMore(); }, { rootMargin: '600px' }).observe($('more'));
+	}
+
+	/* ---------------- برگهٔ پایین (انتخاب وضعیت) ---------------- */
+
+	var BS = { onPick: null };
+	function openSheet(title, sub, current, onPick) {
+		BS.onPick = onPick;
+		$('bsBody').innerHTML = '<div class="bs-title">' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+			Object.keys(STATUSES).map(function (k) {
+				return '<button type="button" class="bs-opt' + (k === current ? ' cur' : '') + '" data-s="' + esc(k) + '">' +
+					'<i style="background:' + dotColor(k) + '"></i><span>' + esc(STATUSES[k]) + '</span>' + (k === current ? ICON.check : '') + '</button>';
+			}).join('');
+		$('bs').hidden = false;
+		buzz(6);
+	}
+	function closeSheet() { $('bs').hidden = true; BS.onPick = null; }
+	$('bs').addEventListener('click', function (e) {
+		if (e.target === this || e.target.id === 'bsCancel') { closeSheet(); return; }
+		var b = e.target.closest('.bs-opt');
+		if (!b) return;
+		var fn = BS.onPick, st = b.dataset.s;
+		closeSheet();
+		if (fn) fn(st);
+	});
+
+	function sheetForOrder(id) {
+		var o = findOrder(id);
+		if (!o) return;
+		openSheet('وضعیت سفارش #' + fa(o.number), o.name, o.status, function (st) {
+			if (st === o.status) return;
+			changeStatus([id], st).catch(function (err) { toast(err.message); });
+		});
+	}
+
+	/* ---------------- لمس طولانی = انتخاب (موبایل) ---------------- */
+
+	var lp = { t: 0, x: 0, y: 0, fired: false };
+	$('list').addEventListener('touchstart', function (e) {
+		var row = e.target.closest('.row');
+		if (!row || e.target.closest('button,a,select,label') || e.touches.length > 1) return;
+		lp.fired = false;
+		lp.x = e.touches[0].clientX; lp.y = e.touches[0].clientY;
+		clearTimeout(lp.t);
+		lp.t = setTimeout(function () {
+			lp.fired = true;
+			S.selMode = true;
+			setSel(+row.dataset.id, !S.sel.has(+row.dataset.id));
+			syncSel();
+			buzz(15);
+		}, 450);
+	}, { passive: true });
+	$('list').addEventListener('touchmove', function (e) {
+		if (Math.abs(e.touches[0].clientX - lp.x) > 10 || Math.abs(e.touches[0].clientY - lp.y) > 10) clearTimeout(lp.t);
+	}, { passive: true });
+	$('list').addEventListener('touchend', function () { clearTimeout(lp.t); }, { passive: true });
+	$('list').addEventListener('contextmenu', function (e) { if (isMobile() && e.target.closest('.row')) e.preventDefault(); });
+
+	/* ---------------- کشیدن برای بروزرسانی ---------------- */
+
+	(function () {
+		var ptr = $('ptr'), y0 = null, d = 0;
+		function blocked() { return !$('modal').hidden || !$('rModal').hidden || !$('bs').hidden; }
+		document.addEventListener('touchstart', function (e) {
+			y0 = (window.scrollY <= 0 && e.touches.length === 1 && !blocked()) ? e.touches[0].clientY : null;
+			d = 0;
+		}, { passive: true });
+		document.addEventListener('touchmove', function (e) {
+			if (y0 === null) return;
+			d = Math.min(Math.max(0, (e.touches[0].clientY - y0) * 0.5), 96);
+			if (window.scrollY > 0) d = 0;
+			ptr.style.transition = 'none';
+			ptr.style.opacity = Math.min(d / 64, 1);
+			ptr.style.transform = 'translate(-50%,' + (d - 44) + 'px) rotate(' + (-d * 4) + 'deg)';
+			ptr.classList.toggle('ready', d >= 64);
+		}, { passive: true });
+		document.addEventListener('touchend', function () {
+			if (y0 === null) return;
+			y0 = null;
+			ptr.style.transition = '';
+			if (d >= 64) {
+				ptr.classList.add('spin');
+				ptr.style.transform = 'translate(-50%,24px)';
+				buzz(10);
+				Promise.all([load(), loadCounts()]).finally(function () {
+					ptr.classList.remove('spin', 'ready');
+					ptr.style.opacity = 0; ptr.style.transform = '';
+				});
+			} else {
+				ptr.style.opacity = 0; ptr.style.transform = '';
+			}
+			d = 0;
+		}, { passive: true });
+	})();
+
+	/* ---------------- نصب روی گوشی ---------------- */
+
+	var installEvt = null;
+	window.addEventListener('beforeinstallprompt', function (e) {
+		e.preventDefault();
+		installEvt = e;
+		$('install').hidden = false;
+	});
+	$('install').addEventListener('click', function () {
+		if (!installEvt) return;
+		installEvt.prompt();
+		installEvt.userChoice.finally(function () { installEvt = null; $('install').hidden = true; });
 	});
 
 	$('list').addEventListener('change', function (e) {
@@ -788,7 +978,17 @@
 		var row = e.target.closest('.row');
 		if (!row) return;
 		var id = +row.dataset.id;
-		if (e.target.closest('.img')) {
+		if (lp.fired) { lp.fired = false; return; }
+		// در حالت انتخاب (موبایل)، لمس کارت = انتخاب/لغو
+		if (S.selMode && isMobile() && !e.target.closest('button,a,select,label')) {
+			setSel(id, !S.sel.has(id));
+			syncSel();
+			buzz(5);
+			return;
+		}
+		if (e.target.closest('.spill')) {
+			sheetForOrder(id);
+		} else if (e.target.closest('.img')) {
 			openImages([id]);
 		} else if (e.target.closest('button.rc')) {
 			openReceipt(id);
@@ -827,9 +1027,24 @@
 		syncSel();
 	});
 
-	$('bulkClear').addEventListener('click', function () {
-		Array.from(S.sel).forEach(function (id) { setSel(id, false); });
+	$('bulkClear').addEventListener('click', exitSelMode);
+	$('selMode').addEventListener('click', function () {
+		if (S.selMode || S.sel.size) { exitSelMode(); return; }
+		S.selMode = true;
 		syncSel();
+		buzz(6);
+	});
+	$('bulkAll').addEventListener('click', function () {
+		var all = S.sel.size !== S.orders.length;
+		S.orders.forEach(function (o) { setSel(o.id, all); });
+		syncSel();
+	});
+	$('bulkSt').addEventListener('click', function () {
+		var ids = Array.from(S.sel);
+		if (!ids.length) return;
+		openSheet('تغییر وضعیت ' + fa(ids.length) + ' سفارش', '', '', function (st) {
+			changeStatus(ids, st).catch(function (err) { toast(err.message); });
+		});
 	});
 
 	$('bulkStatus').innerHTML = '<option value="">تغییر وضعیت به…</option>' + statusOptions('');
@@ -854,7 +1069,8 @@
 	$('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
 	document.addEventListener('keydown', function (e) {
 		if (e.key !== 'Escape') return;
-		if (!$('rModal').hidden) closeReceipt();
+		if (!$('bs').hidden) closeSheet();
+		else if (!$('rModal').hidden) closeReceipt();
 		else if (!$('modal').hidden) closeModal();
 	});
 	$('mSave').addEventListener('click', download);

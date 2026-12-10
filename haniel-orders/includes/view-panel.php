@@ -37,6 +37,13 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="سفارشات">
+<link rel="manifest" href="<?php echo esc_url( add_query_arg( 'hnl_manifest', '1', Haniel_Orders::panel_url() ) ); ?>">
+<link rel="apple-touch-icon" href="<?php echo esc_url( HNL_ORDERS_URL . 'assets/icons/icon-180.png' ); ?>">
+<link rel="icon" type="image/png" sizes="192x192" href="<?php echo esc_url( HNL_ORDERS_URL . 'assets/icons/icon-192.png' ); ?>">
 <title>سفارشات · <?php echo esc_html( $hnl_s['store_name'] ); ?></title>
 <link rel="preload" href="<?php echo esc_url( $hnl_font ); ?>" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:HanielFont;src:url(<?php echo esc_url( $hnl_font ); ?>) format("woff2");font-weight:100 900;font-display:swap}:root{--ac:<?php echo esc_attr( $hnl_s['accent'] ); ?>}</style>
@@ -57,6 +64,12 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 			<input id="q" type="search" placeholder="جستجوی شماره، نام یا موبایل" autocomplete="off">
 		</label>
 		<div class="top-act">
+			<button type="button" class="ic" id="install" title="نصب روی گوشی" aria-label="نصب روی گوشی" hidden>
+				<svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>
+			</button>
+			<button type="button" class="ic m-only" id="selMode" title="انتخاب چند سفارش" aria-label="انتخاب چند سفارش">
+				<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M15 17.5l2 2 4-4"/></svg>
+			</button>
 			<button type="button" class="ic" id="refresh" title="بروزرسانی" aria-label="بروزرسانی">
 				<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
 			</button>
@@ -81,17 +94,17 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 		</div>
 		<div id="list" class="list"></div>
 	</section>
-	<footer class="pager">
-		<span id="summary"></span>
-		<div id="pager"></div>
-	</footer>
+	<div class="more" id="more"></div>
+	<footer class="pager"><span id="summary"></span></footer>
 </main>
 
 <div class="bulk" id="bulk" hidden>
 	<span class="cnt" id="cnt"></span>
 	<span class="sep"></span>
-	<div class="stw"><select id="bulkStatus" aria-label="وضعیت جدید"></select></div>
-	<button type="button" class="btn ghost" id="bulkApply">اعمال</button>
+	<button type="button" class="btn ghost m-only" id="bulkAll">همه</button>
+	<div class="stw d-only"><select id="bulkStatus" aria-label="وضعیت جدید"></select></div>
+	<button type="button" class="btn ghost d-only" id="bulkApply">اعمال</button>
+	<button type="button" class="btn ghost m-only" id="bulkSt">تغییر وضعیت</button>
 	<button type="button" class="btn light" id="bulkImg">
 		<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 8"/></svg>
 		تصویر
@@ -134,6 +147,16 @@ $hnl_font = $hnl_s['font_url'] ? $hnl_s['font_url'] : HNL_ORDERS_URL . 'assets/f
 		</div>
 		<div class="sheet-body" id="rBody"></div>
 		<div class="sheet-foot" id="rFoot"></div>
+	</div>
+</div>
+
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></div>
+
+<div class="bs" id="bs" hidden>
+	<div class="bs-panel" role="dialog" aria-modal="true">
+		<div class="bs-grab"></div>
+		<div id="bsBody"></div>
+		<button type="button" class="bs-cancel" id="bsCancel">انصراف</button>
 	</div>
 </div>
 
